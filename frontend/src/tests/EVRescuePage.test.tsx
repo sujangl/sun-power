@@ -27,10 +27,13 @@ describe('EVRescuePage', () => {
     expect(screen.getByText(/Battery Assistance/i)).toBeInTheDocument();
     expect(screen.getByText(/Towing Assistance/i)).toBeInTheDocument();
 
-    // Clicking Find Nearby Service Agents renders nearby demo contacts and Google Maps route links
+    // Clicking Find Nearby Service Agents renders multiple nearby demo contacts within 1-2 km and Google Maps route links
     fireEvent.click(screen.getByRole('button', { name: /Find Nearby Service Agents/i }));
     expect(await screen.findByText(/\+91-98450-11007/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Navigate on Google Maps/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/\+91-98450-33021/i)).toBeInTheDocument();
+    expect(screen.getByText(/\+91-98450-55042/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/\+91-98450-/i).length).toBeGreaterThanOrEqual(5);
+    expect(screen.getAllByText(/Navigate on Google Maps/i).length).toBeGreaterThanOrEqual(5);
 
     // Advance from Step 1 (Vehicle) to Step 2 (Problem & Safety Hazard)
     fireEvent.click(screen.getByRole('button', { name: /Next: Problem Details/i }));

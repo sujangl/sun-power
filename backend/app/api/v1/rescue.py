@@ -283,19 +283,29 @@ def discover_nearby_agents(
             )
         )
 
-    # In development/demo mode, provide relative demo technicians around any customer GPS pin
-    # so users testing from any city/location see nearby coordinates and contact numbers.
-    if not matched and get_settings().environment == "development":
+    # In development/demo mode, ensure at least 6 nearby technicians within 1-2 km
+    # around any customer GPS pin so users testing from any city/location see multiple
+    # local coordinates and contact numbers.
+    if get_settings().environment == "development" and len(matched) < 6:
+        existing_phones = {a.contact_number for a in matched if a.contact_number}
         demo_offsets = [
-            ("demo-agent-1", "Karthik Gowda (Demo Unit)", "Mobile EV Battery & HV Specialist", 6, 0.012, 0.011, "+91-98450-11007", 4.9, 31),
-            ("demo-agent-2", "Raghavendra EV Assist (Demo Unit)", "2W/4W Tyre, Brake & Controller Rescue", 5, -0.016, 0.014, "+91-98450-22014", 4.8, 19),
-            ("demo-agent-3", "Priya Mobile EV Van (Demo Unit)", "Portable DC Fast Top-Up & Flatbed Triage", 7, 0.008, -0.021, "+91-98450-33021", 4.7, 22),
+            ("demo-agent-1", "Karthik Gowda (Demo Unit)", "Mobile EV Battery & HV Specialist", 6, 0.004, 0.004, "+91-98450-11007", 4.9, 31),
+            ("demo-agent-2", "Raghavendra EV Assist (Demo Unit)", "2W/4W Tyre, Brake & Controller Rescue", 5, -0.006, 0.005, "+91-98450-22014", 4.8, 19),
+            ("demo-agent-3", "Priya Mobile EV Van (Demo Unit)", "Portable DC Fast Top-Up & Flatbed Triage", 7, 0.008, -0.007, "+91-98450-33021", 4.7, 22),
+            ("demo-agent-4", "Arjun Rapid EV Care (Demo Unit)", "Scooter & Motorcycle On-Spot Diagnostics", 4, -0.010, -0.006, "+91-98450-44038", 4.8, 27),
+            ("demo-agent-5", "Vikram Charge & Tyre Unit (Demo Unit)", "Express Puncture, BMS Reset & 12V Jump", 5, 0.011, 0.009, "+91-98450-55042", 4.9, 41),
+            ("demo-agent-6", "Sneha EV Roadside Hub (Demo Unit)", "All-EV Motor, Wiring & Emergency Tow", 8, -0.005, -0.013, "+91-98450-66059", 4.8, 35),
         ]
         for did, name, headline, exp, dlat, dlng, phone, rating, revs in demo_offsets:
+            if len(matched) >= 6:
+                break
+            if phone in existing_phones:
+                continue
             d_lat = round(max(-89.9, min(89.9, lat + dlat)), 5)
             d_lng = round(max(-179.9, min(179.9, lng + dlng)), 5)
             dist = haversine_km(lat, lng, d_lat, d_lng)
             if dist <= radius_km:
+                existing_phones.add(phone)
                 matched.append(
                     NearbyAgentSummary(
                         id=did,
