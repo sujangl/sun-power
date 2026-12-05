@@ -85,8 +85,16 @@ export const HomePage: React.FC = () => {
       <PublicNavbar />
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-forest-900/10 bg-gradient-to-b from-forest-50/80 via-canvas to-canvas py-14 sm:py-20">
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
+      <section className="relative overflow-hidden border-b border-forest-900/10 bg-gradient-to-b from-forest-50/80 via-canvas to-canvas py-14 dark:border-solar-400/15 dark:from-[#092119] dark:via-[#06120e] dark:to-[#040807] sm:py-20">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 hidden h-[440px] w-[440px] rounded-full bg-solar-400/10 blur-[120px] dark:block"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-24 bottom-0 hidden h-[360px] w-[360px] rounded-full bg-emerald-500/10 blur-[110px] dark:block"
+        />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
@@ -272,15 +280,18 @@ export const HomePage: React.FC = () => {
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-forest-700">
               <ShieldCheck className="h-4 w-4" /> Role-Separated Workspaces
             </div>
-            <h2 className="mt-2 font-display text-2xl font-extrabold text-forest-950 sm:text-3xl">
-              Dedicated Dashboards for Homeowners, EV Hosts, Solar Experts, Vendors &amp; Admins
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Sign in with one account and switch cleanly across your active role workspaces—or test
-              all five roles using our built-in demo accounts.
-            </p>
+              <h2 className="mt-2 font-display text-2xl font-extrabold text-forest-950 sm:text-3xl">
+                Dedicated Dashboards for Homeowners, EV Owners, EV Hosts, Solar Experts, Vendors &amp; Admins
+              </h2>
+              <p className="mt-2 text-sm text-slate-600">
+                Sign in with one account and switch cleanly across your active role workspaces—or test
+                all roles using our built-in demo accounts, plus 24x7 EV Rescue SOS dispatch.
+              </p>
           </div>
           <div className="flex flex-wrap gap-3">
+            <Button size="lg" variant="secondary" onClick={() => navigate('/ev-rescue')}>
+              EV Rescue SOS
+            </Button>
             <Button size="lg" onClick={() => navigate('/auth')}>
               Sign in / Try Demo Roles
             </Button>

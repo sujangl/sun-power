@@ -15,7 +15,7 @@
   }
 
   html.dark body {
-    background: radial-gradient(circle at 12% 0%, #0b291f 0%, #06110d 42%, #040807 100%);
+    background: radial-gradient(circle at 15% 0%, #0a281d 0%, #07120f 38%, #040908 100%);
     background-attachment: fixed;
     color: #e2e8f0;
   }
@@ -36,8 +36,8 @@
 
 /* Deep Forest Obsidian Dark Effect */
 html.dark .glass-surface {
-  background: rgba(8, 22, 17, 0.84);
-  border-color: rgba(163, 230, 53, 0.14);
+  background: rgba(8, 20, 17, 0.86);
+  border-color: rgba(163, 230, 53, 0.16);
 }
 
 html.dark .bg-canvas {
@@ -46,42 +46,43 @@ html.dark .bg-canvas {
 
 html.dark .bg-white,
 html.dark .bg-white\/95 {
-  background-color: rgba(10, 24, 19, 0.9);
-  border-color: rgba(148, 163, 184, 0.14);
+  background-color: rgba(12, 24, 21, 0.92);
+  border-color: rgba(148, 163, 184, 0.16);
 }
 
 html.dark .bg-forest-50,
 html.dark .bg-forest-50\/70,
 html.dark .bg-forest-50\/60,
 html.dark .bg-forest-50\/50 {
-  background-color: rgba(19, 54, 42, 0.55);
+  background-color: rgba(18, 52, 40, 0.58);
 }
 
 html.dark .hover\:bg-forest-50:hover,
 html.dark .hover\:bg-forest-50\/70:hover,
 html.dark .hover\:bg-forest-100:hover,
 html.dark .hover\:bg-slate-100:hover {
-  background-color: rgba(26, 74, 57, 0.7);
+  background-color: rgba(26, 74, 57, 0.72);
 }
 
 html.dark .bg-slate-50,
 html.dark .bg-slate-50\/70,
 html.dark .bg-slate-100 {
-  background-color: rgba(15, 31, 26, 0.82);
+  background-color: rgba(14, 29, 25, 0.86);
 }
 
 html.dark .bg-solar-100,
 html.dark .bg-solar-100\/60 {
   background-color: rgba(163, 230, 53, 0.16);
+  color: #bef264;
 }
 
 html.dark .bg-amber-50 {
-  background-color: rgba(217, 119, 6, 0.15);
+  background-color: rgba(217, 119, 6, 0.16);
 }
 
 html.dark .bg-rose-50,
 html.dark .bg-rose-50\/50 {
-  background-color: rgba(225, 29, 72, 0.15);
+  background-color: rgba(225, 29, 72, 0.16);
 }
 
 html.dark .text-forest-950,
@@ -128,31 +129,30 @@ html.dark .border-amber-200\/80 {
 }
 
 html.dark .shadow-card {
-  box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(163, 230, 53, 0.06);
+  box-shadow: 0 16px 40px -14px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(163, 230, 53, 0.08);
 }
 
-html.dark .bg-forest-900.text-white,
-html.dark .bg-forest-950.text-white,
-html.dark .bg-solar-400.text-forest-950 {
+/* Preserve crisp high contrast on forest-filled and solar-filled CTAs */
+html.dark .bg-forest-900,
+html.dark .bg-forest-950 {
   color: #ffffff;
 }
 
 html.dark .bg-solar-400,
-html.dark .bg-solar-400.text-forest-950,
-html.dark .bg-solar-100 .text-forest-950 {
-  color: #07241c;
-}
-
-html.dark .bg-solar-100 {
-  color: #bef264;
+html.dark .bg-solar-300 {
+  color: #07241c !important;
 }
 
 html.dark input:not([type='checkbox']):not([type='radio']):not([type='range']),
 html.dark select,
 html.dark textarea {
-  background-color: #091813;
+  background-color: #081511;
   color: #f8fafc;
   border-color: rgba(148, 163, 184, 0.24);
+}
+
+html.dark input[type='range'] {
+  accent-color: #a3e635;
 }
 
 html.dark input::placeholder,
@@ -172,7 +172,7 @@ html.dark .recharts-text {
 
 html.dark .recharts-default-tooltip {
   background-color: #091a14 !important;
-  border-color: rgba(163, 230, 53, 0.25) !important;
+  border-color: rgba(163, 230, 53, 0.28) !important;
   color: #f8fafc !important;
   border-radius: 0.75rem;
 }
