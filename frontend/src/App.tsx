@@ -10,7 +10,10 @@ import { ThreeDSolarDesignPage } from './pages/ThreeDSolarDesignPage';
 import { RooftopAnalysisPage } from './pages/RooftopAnalysisPage';
 import { ExpertsPage } from './pages/ExpertsPage';
 import { EVChargingPage } from './pages/EVChargingPage';
-import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
+import { VendorsPage } from './pages/VendorsPage';
+import { InstallationGuidePage } from './pages/InstallationGuidePage';
+import { SchemesPage } from './pages/SchemesPage';
+import { CommunityPage } from './pages/CommunityPage';
 import { CustomerDashboardPage } from './pages/dashboards/CustomerDashboardPage';
 import { EVHostDashboardPage } from './pages/dashboards/EVHostDashboardPage';
 import { ExpertDashboardPage } from './pages/dashboards/ExpertDashboardPage';
@@ -50,52 +53,16 @@ export const AppRoutes: React.FC = () => (
     <Route path="/" element={<HomePage />} />
     <Route path="/auth" element={<AuthPage />} />
 
-    {/* Core Feature Modules (implemented step-by-step across milestones) */}
+    {/* Core Feature Modules */}
     <Route path="/calculator" element={<SolarCalculatorPage />} />
     <Route path="/3d-design" element={<ThreeDSolarDesignPage />} />
     <Route path="/rooftop-analysis" element={<RooftopAnalysisPage />} />
     <Route path="/experts" element={<ExpertsPage />} />
     <Route path="/ev-charging" element={<EVChargingPage />} />
-    <Route
-      path="/vendors"
-      element={
-        <ModulePlaceholderPage
-          title="Verified Solar Vendors & Quotation Comparison"
-          milestone="Upcoming — Milestone 6"
-          description="Browse certified solar EPC vendors, request quotes, and compare warranties side by side."
-        />
-      }
-    />
-    <Route
-      path="/installation-guide"
-      element={
-        <ModulePlaceholderPage
-          title="13-Stage Solar Installation Guide & Tracker"
-          milestone="Upcoming — Milestone 6"
-          description="Step-by-step solar engineering stages, safety protocols, and live project tracking."
-        />
-      }
-    />
-    <Route
-      path="/schemes"
-      element={
-        <ModulePlaceholderPage
-          title="Government Solar Subsidies & Schemes"
-          milestone="Upcoming — Milestone 6"
-          description="PM Surya Ghar and state DISCOM scheme eligibility check and document checklist."
-        />
-      }
-    />
-    <Route
-      path="/community"
-      element={
-        <ModulePlaceholderPage
-          title="Neighbourhood Bulk Solar Collectives"
-          milestone="Upcoming — Milestone 6"
-          description="Join privacy-masked locality solar groups to unlock bulk installation pricing."
-        />
-      }
-    />
+    <Route path="/vendors" element={<VendorsPage />} />
+    <Route path="/installation-guide" element={<InstallationGuidePage />} />
+    <Route path="/schemes" element={<SchemesPage />} />
+    <Route path="/community" element={<CommunityPage />} />
 
     {/* Separate Role Dashboards */}
     <Route

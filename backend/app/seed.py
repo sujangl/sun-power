@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.models.consultation import ExpertProfile
+from app.models.ecosystem import InstallationProject, SolarCollective, VendorProfile
 from app.models.ev import ChargerBooking, EVCharger
 from app.models.user import User, UserRole
 
@@ -254,3 +255,57 @@ def seed_demo_data(db: Session) -> None:
                 )
             )
         db.commit()
+
+    # Seed verified solar EPC vendor & sample 13-stage installation project
+    vendor_user = db.scalar(select(User).where(User.email == "vendor@solarconnect.demo"))
+    if vendor_user and not db.scalar(select(VendorProfile).where(VendorProfile.user_id == vendor_user.id)):
+        vp = VendorProfile(
+            user_id=vendor_user.id,
+            company_name="Kaveri Solar Systems Pvt. Ltd.",
+            city="Bengaluru",
+            state="Karnataka",
+            mnre_empanelled=True,
+            warranty_years=25,
+            price_per_kw_inr=53500.0,
+            panel_brands=["Waaree Mono-PERC", "Tata Power Solar", "Adani TOPCon"],
+            rating_avg=4.8,
+            is_verified=True,
+        )
+        db.add(vp)
+        db.flush()
+        if customer:
+            db.add(
+                InstallationProject(
+                    customer_id=customer.id,
+                    vendor_id=vp.id,
+                    title="Indiranagar 3.24 kW Rooftop Array",
+                    system_kw=3.24,
+                    current_stage=6,
+                    stage_notes="Elevated GI mounting structure fabrication scheduled.",
+                )
+            )
+
+    if not db.scalar(select(SolarCollective)):
+        db.add_all(
+            [
+                SolarCollective(
+                    name="Indiranagar 100ft Rd Solar Collective",
+                    locality="Indiranagar",
+                    city="Bengaluru",
+                    member_count=8,
+                    aggregate_kw=28.5,
+                    estimated_discount_pct=15,
+                    member_user_ids=[],
+                ),
+                SolarCollective(
+                    name="HSR Sector 2 Villa Bulk Group",
+                    locality="HSR Layout",
+                    city="Bengaluru",
+                    member_count=12,
+                    aggregate_kw=44.0,
+                    estimated_discount_pct=18,
+                    member_user_ids=[],
+                ),
+            ]
+        )
+    db.commit()

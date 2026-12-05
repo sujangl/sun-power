@@ -1,5 +1,11 @@
 from app.models.base import Base
 from app.models.consultation import ConsultationBooking, ExpertProfile
+from app.models.ecosystem import (
+    InstallationProject,
+    QuotationRequest,
+    SolarCollective,
+    VendorProfile,
+)
 from app.models.ev import ChargerBooking, EVCharger, HostPayoutRequest, PaymentTransaction
 from app.models.rooftop import PropertyProfile, SolarDesign
 from app.models.solar import SolarCalculation
@@ -19,4 +25,8 @@ __all__ = [
     "ChargerBooking",
     "PaymentTransaction",
     "HostPayoutRequest",
+    "VendorProfile",
+    "QuotationRequest",
+    "InstallationProject",
+    "SolarCollective",
 ]
