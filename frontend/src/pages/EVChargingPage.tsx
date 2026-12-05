@@ -252,6 +252,9 @@ export const EVChargingPage: React.FC = () => {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => navigate('/ev-rescue')}>
+              Stranded? EV Rescue
+            </Button>
             <Button variant="outline" onClick={() => setQrModalOpen(true)}>
               <QrCode className="h-4 w-4" /> Scan / Enter QR
             </Button>

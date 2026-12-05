@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -5,6 +7,7 @@ from app.core.security import hash_password
 from app.models.consultation import ExpertProfile
 from app.models.ecosystem import InstallationProject, SolarCollective, VendorProfile
 from app.models.ev import ChargerBooking, EVCharger
+from app.models.rescue import EVServiceCategory, ServiceAgentDocument, ServiceAgentProfile
 from app.models.user import User, UserRole
 
 DEMO_ACCOUNTS = [
@@ -73,6 +76,28 @@ DEMO_ACCOUNTS = [
         "primary_role": UserRole.VENDOR.value,
         "roles": [UserRole.VENDOR.value],
         "is_verified": True,
+    },
+    {
+        "full_name": "Karthik Gowda",
+        "email": "rescue.agent@solarconnect.demo",
+        "password": "SolarDemo@123",
+        "phone": "+91-98450-11007",
+        "city": "Bengaluru",
+        "state": "Karnataka",
+        "primary_role": UserRole.RESCUE_AGENT.value,
+        "roles": [UserRole.RESCUE_AGENT.value, UserRole.CUSTOMER.value],
+        "is_verified": True,
+    },
+    {
+        "full_name": "Suresh Kumar",
+        "email": "rescue.pending@solarconnect.demo",
+        "password": "SolarDemo@123",
+        "phone": "+91-98450-11008",
+        "city": "Bengaluru",
+        "state": "Karnataka",
+        "primary_role": UserRole.RESCUE_AGENT.value,
+        "roles": [UserRole.RESCUE_AGENT.value],
+        "is_verified": False,
     },
     {
         "full_name": "SolarConnect Operations Admin",
@@ -308,4 +333,185 @@ def seed_demo_data(db: Session) -> None:
                 ),
             ]
         )
+
+    # Seed 7 EV Rescue Service Categories
+    if not db.scalar(select(EVServiceCategory)):
+        db.add_all(
+            [
+                EVServiceCategory(
+                    slug="battery-assistance",
+                    title="Battery Assistance",
+                    description="Portable top-up charging support, 12V auxiliary jump-start, and safe towing triage for drained EVs.",
+                    expected_procedure="Inspect BMS fault indicators, verify auxiliary 12V battery, deliver portable range top-up or arrange flatbed transport.",
+                    required_expertise="EV BMS & Portable DC/AC Top-Up",
+                    safety_notes="Do NOT open high-voltage lithium packs on the roadside. If battery swelling, smoke, or thermal smell is present, evacuate and call emergency fire services.",
+                    base_inspection_fee_inr=100.0,
+                    travel_fee_per_km_inr=12.0,
+                    labour_fee_inr=200.0,
+                    emergency_surcharge_inr=50.0,
+                    commission_pct=15.0,
+                    min_charge_inr=300.0,
+                ),
+                EVServiceCategory(
+                    slug="tyre-assistance",
+                    title="Tyre Assistance",
+                    description="Tubeless puncture repair, valve replacement, and portable air inflation for EV scooters, bikes, and cars.",
+                    expected_procedure="Immobilize hub motor safely, inspect rim/tyre puncture, plug or replace valve, and inflate to OEM PSI.",
+                    required_expertise="EV Hub-Motor Safe Tyre Service",
+                    safety_notes="Always disconnect ignition and isolate rear hub motor cables before loosening axle bolts.",
+                    base_inspection_fee_inr=80.0,
+                    travel_fee_per_km_inr=10.0,
+                    labour_fee_inr=150.0,
+                    emergency_surcharge_inr=40.0,
+                    commission_pct=15.0,
+                    min_charge_inr=250.0,
+                ),
+                EVServiceCategory(
+                    slug="charging-assistance",
+                    title="Charging Assistance",
+                    description="Diagnosis for charger port lockouts, Type-2/CCS2 handshake faults, and portable EVSE adapter issues.",
+                    expected_procedure="Inspect charge port pins, test pilot signal continuity, reset onboard charger interlock.",
+                    required_expertise="EVSE & On-Board Charger Diagnostics",
+                    safety_notes="Never force a locked Type-2 or CCS2 gun; use manual emergency release cable.",
+                    base_inspection_fee_inr=100.0,
+                    travel_fee_per_km_inr=12.0,
+                    labour_fee_inr=220.0,
+                    emergency_surcharge_inr=50.0,
+                    commission_pct=15.0,
+                    min_charge_inr=320.0,
+                ),
+                EVServiceCategory(
+                    slug="starting-problem",
+                    title="Vehicle Starting Problem",
+                    description="Troubleshooting kill-switch, side-stand sensor, key fob/immobilizer, and 12V auxiliary wake-up faults.",
+                    expected_procedure="Check 12V rail voltage, side-stand/brake interlocks, fuses, and MCU wake-up signals.",
+                    required_expertise="EV Low-Voltage & Interlock Diagnostics",
+                    safety_notes="Ensure vehicle is on center stand or wheel chocks before testing throttle response.",
+                    base_inspection_fee_inr=100.0,
+                    travel_fee_per_km_inr=12.0,
+                    labour_fee_inr=180.0,
+                    emergency_surcharge_inr=40.0,
+                    commission_pct=15.0,
+                    min_charge_inr=280.0,
+                ),
+                EVServiceCategory(
+                    slug="electrical-diagnosis",
+                    title="Electrical Diagnosis",
+                    description="Inspection for controller faults, DC-DC converter drops, blown main fuses, and wiring harness shorts.",
+                    expected_procedure="Run OBD/CAN diagnostic scan, inspect DC-DC converter output and harness continuity.",
+                    required_expertise="CAN Bus & Controller Diagnostics",
+                    safety_notes="Use insulated CAT-III 1000V gloves and lockout-tagout before touching orange HV cables.",
+                    base_inspection_fee_inr=120.0,
+                    travel_fee_per_km_inr=12.0,
+                    labour_fee_inr=280.0,
+                    emergency_surcharge_inr=60.0,
+                    commission_pct=15.0,
+                    min_charge_inr=380.0,
+                ),
+                EVServiceCategory(
+                    slug="emergency-breakdown",
+                    title="Emergency Breakdown",
+                    description="Rapid roadside mechanical/brake/motor immobilization response and hazard securing.",
+                    expected_procedure="Secure roadside perimeter, diagnose brake caliper/belt/motor lockup, restore mobility or prep towing.",
+                    required_expertise="Multi-System EV Roadside Triage",
+                    safety_notes="If accident impact, smoke, or sparks occurred, move occupants 30m away and alert emergency responders immediately.",
+                    base_inspection_fee_inr=120.0,
+                    travel_fee_per_km_inr=14.0,
+                    labour_fee_inr=250.0,
+                    emergency_surcharge_inr=80.0,
+                    commission_pct=15.0,
+                    min_charge_inr=350.0,
+                ),
+                EVServiceCategory(
+                    slug="towing-assistance",
+                    title="Towing Assistance",
+                    description="EV-safe flatbed or wheel-lift recovery to nearest authorized service center or charging hub.",
+                    expected_procedure="Place EV in tow/neutral mode, load onto flatbed without spinning drive wheels to avoid regen back-EMF.",
+                    required_expertise="Flatbed EV Recovery & Transport",
+                    safety_notes="Never rope-tow a permanently excited EV drive axle at speed; use flatbed or wheel dollies.",
+                    base_inspection_fee_inr=150.0,
+                    travel_fee_per_km_inr=25.0,
+                    labour_fee_inr=450.0,
+                    emergency_surcharge_inr=100.0,
+                    commission_pct=15.0,
+                    min_charge_inr=650.0,
+                ),
+            ]
+        )
+
+    # Seed verified online rescue agent & pending verification rescue agent
+    verified_agent_user = db.scalar(select(User).where(User.email == "rescue.agent@solarconnect.demo"))
+    if verified_agent_user and not db.scalar(
+        select(ServiceAgentProfile).where(ServiceAgentProfile.user_id == verified_agent_user.id)
+    ):
+        ag = ServiceAgentProfile(
+            user_id=verified_agent_user.id,
+            headline="Certified EV Roadside Technician • 6 yrs (2W/4W)",
+            experience_years=6,
+            supported_vehicles=["Electric Scooter", "Electric Bike", "Electric Car", "Other"],
+            specializations=[
+                "battery-assistance",
+                "tyre-assistance",
+                "charging-assistance",
+                "starting-problem",
+                "electrical-diagnosis",
+                "emergency-breakdown",
+            ],
+            supported_brands=["Ather", "Ola", "TVS iQube", "Tata Nexon EV", "MG ZS EV"],
+            service_city="Bengaluru",
+            service_radius_km=20.0,
+            working_hours="07:00 - 23:00",
+            verification_status="approved",
+            is_online=True,
+            current_lat=12.976,
+            current_lng=77.638,
+            location_updated_at=datetime.now(timezone.utc),
+            rating_avg=4.9,
+            review_count=31,
+            total_jobs=34,
+        )
+        db.add(ag)
+        db.flush()
+        db.add(
+            ServiceAgentDocument(
+                agent_id=ag.id,
+                doc_type="certification",
+                doc_number="EV-TECH-KA-2024-881",
+                file_url="/api/v1/rescue/media/verified-cert.pdf",
+                status="approved",
+                reviewer_notes="Verified high-voltage safety certificate.",
+            )
+        )
+
+    pending_agent_user = db.scalar(select(User).where(User.email == "rescue.pending@solarconnect.demo"))
+    if pending_agent_user and not db.scalar(
+        select(ServiceAgentProfile).where(ServiceAgentProfile.user_id == pending_agent_user.id)
+    ):
+        pag = ServiceAgentProfile(
+            user_id=pending_agent_user.id,
+            headline="Independent EV Scooter Mechanic (Pending Review)",
+            experience_years=3,
+            supported_vehicles=["Electric Scooter", "Electric Bike"],
+            specializations=["tyre-assistance", "starting-problem"],
+            supported_brands=["Ather", "Ola", "Bajaj Chetak"],
+            service_city="Bengaluru",
+            service_radius_km=12.0,
+            working_hours="09:00 - 20:00",
+            verification_status="pending",
+            is_online=False,
+            current_lat=12.935,
+            current_lng=77.624,
+        )
+        db.add(pag)
+        db.flush()
+        db.add(
+            ServiceAgentDocument(
+                agent_id=pag.id,
+                doc_type="gov_id",
+                doc_number="DL-KA01-2021-4490",
+                file_url="/api/v1/rescue/media/pending-id.png",
+                status="pending",
+            )
+        )
+
     db.commit()

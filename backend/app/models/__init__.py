@@ -7,6 +7,21 @@ from app.models.ecosystem import (
     VendorProfile,
 )
 from app.models.ev import ChargerBooking, EVCharger, HostPayoutRequest, PaymentTransaction
+from app.models.rescue import (
+    EVAgentPayout,
+    EVAssistanceOffer,
+    EVAssistanceRequest,
+    EVAssistanceStatusHistory,
+    EVRescuePayment,
+    EVServiceCategory,
+    EVServiceDispute,
+    EVServiceInvoice,
+    EVServiceMessage,
+    EVServiceQuote,
+    EVServiceReview,
+    ServiceAgentDocument,
+    ServiceAgentProfile,
+)
 from app.models.rooftop import PropertyProfile, SolarDesign
 from app.models.solar import SolarCalculation
 from app.models.user import RefreshToken, User, UserRole
@@ -29,4 +44,17 @@ __all__ = [
     "QuotationRequest",
     "InstallationProject",
     "SolarCollective",
+    "ServiceAgentProfile",
+    "ServiceAgentDocument",
+    "EVServiceCategory",
+    "EVAssistanceRequest",
+    "EVAssistanceOffer",
+    "EVAssistanceStatusHistory",
+    "EVServiceQuote",
+    "EVServiceInvoice",
+    "EVRescuePayment",
+    "EVAgentPayout",
+    "EVServiceMessage",
+    "EVServiceReview",
+    "EVServiceDispute",
 ]

@@ -8,6 +8,7 @@ import {
   LogOut,
   PlugZap,
   ShieldCheck,
+  Siren,
   Store,
   SunMedium,
   Zap,
@@ -48,6 +49,12 @@ const ROLE_DASHBOARDS: NavItem[] = [
     roles: ['vendor'],
   },
   {
+    to: '/dashboard/rescue-agent',
+    label: 'Rescue Technician',
+    icon: <Siren className="h-4 w-4" />,
+    roles: ['rescue_agent'],
+  },
+  {
     to: '/dashboard/admin',
     label: 'Admin Governance',
     icon: <ShieldCheck className="h-4 w-4" />,
@@ -60,6 +67,7 @@ const QUICK_TOOLS: NavItem[] = [
   { to: '/calculator', label: 'Solar ROI Calculator', icon: <Calculator className="h-4 w-4" /> },
   { to: '/experts', label: 'Book Solar Expert', icon: <CalendarClock className="h-4 w-4" /> },
   { to: '/ev-charging', label: 'Find EV Chargers', icon: <Zap className="h-4 w-4" /> },
+  { to: '/ev-rescue', label: 'EV Rescue', icon: <Siren className="h-4 w-4" /> },
 ];
 
 export const DashboardLayout: React.FC<{

@@ -120,6 +120,9 @@ export const CustomerDashboardPage: React.FC = () => {
           </p>
           <div className="mt-4 flex flex-wrap gap-2.5">
             <Button onClick={() => navigate('/ev-charging')}>Browse EV Chargers</Button>
+            <Button variant="secondary" onClick={() => navigate('/ev-rescue')}>
+              EV Rescue SOS
+            </Button>
             <Button variant="outline" onClick={() => navigate('/vendors')}>
               Solar Vendors
             </Button>

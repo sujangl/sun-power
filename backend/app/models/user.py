@@ -13,6 +13,7 @@ class UserRole(str, Enum):
     EV_HOST = "ev_host"
     EXPERT = "expert"
     VENDOR = "vendor"
+    RESCUE_AGENT = "rescue_agent"
     ADMIN = "admin"
 
 

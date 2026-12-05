@@ -1,4 +1,4 @@
-export type UserRole = 'customer' | 'ev_host' | 'expert' | 'vendor' | 'admin';
+export type UserRole = 'customer' | 'ev_host' | 'expert' | 'vendor' | 'rescue_agent' | 'admin';
 
 export interface User {
   id: string;

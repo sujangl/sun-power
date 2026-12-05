@@ -10,6 +10,7 @@ import { ThreeDSolarDesignPage } from './pages/ThreeDSolarDesignPage';
 import { RooftopAnalysisPage } from './pages/RooftopAnalysisPage';
 import { ExpertsPage } from './pages/ExpertsPage';
 import { EVChargingPage } from './pages/EVChargingPage';
+import { EVRescuePage } from './pages/EVRescuePage';
 import { VendorsPage } from './pages/VendorsPage';
 import { InstallationGuidePage } from './pages/InstallationGuidePage';
 import { SchemesPage } from './pages/SchemesPage';
@@ -18,6 +19,7 @@ import { CustomerDashboardPage } from './pages/dashboards/CustomerDashboardPage'
 import { EVHostDashboardPage } from './pages/dashboards/EVHostDashboardPage';
 import { ExpertDashboardPage } from './pages/dashboards/ExpertDashboardPage';
 import { VendorDashboardPage } from './pages/dashboards/VendorDashboardPage';
+import { RescueAgentDashboardPage } from './pages/dashboards/RescueAgentDashboardPage';
 import { AdminDashboardPage } from './pages/dashboards/AdminDashboardPage';
 
 const queryClient = new QueryClient({
@@ -59,6 +61,7 @@ export const AppRoutes: React.FC = () => (
     <Route path="/rooftop-analysis" element={<RooftopAnalysisPage />} />
     <Route path="/experts" element={<ExpertsPage />} />
     <Route path="/ev-charging" element={<EVChargingPage />} />
+    <Route path="/ev-rescue" element={<EVRescuePage />} />
     <Route path="/vendors" element={<VendorsPage />} />
     <Route path="/installation-guide" element={<InstallationGuidePage />} />
     <Route path="/schemes" element={<SchemesPage />} />
@@ -94,6 +97,14 @@ export const AppRoutes: React.FC = () => (
       element={
         <ProtectedRoute roles={['vendor']}>
           <VendorDashboardPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/dashboard/rescue-agent"
+      element={
+        <ProtectedRoute roles={['rescue_agent']}>
+          <RescueAgentDashboardPage />
         </ProtectedRoute>
       }
     />

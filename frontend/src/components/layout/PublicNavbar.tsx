@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { to: '/calculator', label: 'Solar ROI' },
   { to: '/experts', label: 'Solar Experts' },
   { to: '/ev-charging', label: 'EV Marketplace' },
+  { to: '/ev-rescue', label: 'EV Rescue' },
   { to: '/vendors', label: 'Vendors' },
 ];
 
@@ -24,9 +25,11 @@ export const PublicNavbar: React.FC = () => {
         ? '/dashboard/expert'
         : user?.primary_role === 'vendor'
           ? '/dashboard/vendor'
-          : user?.primary_role === 'admin'
-            ? '/dashboard/admin'
-            : '/dashboard';
+          : user?.primary_role === 'rescue_agent'
+            ? '/dashboard/rescue-agent'
+            : user?.primary_role === 'admin'
+              ? '/dashboard/admin'
+              : '/dashboard';
 
   return (
     <header className="glass-surface sticky top-0 z-40 border-b border-forest-900/10">

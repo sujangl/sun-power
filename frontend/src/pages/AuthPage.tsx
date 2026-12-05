@@ -43,6 +43,13 @@ const DEMO_USERS: Array<{
     desc: 'Quotations pipeline & 13-stage installation updates',
   },
   {
+    label: 'EV Rescue Technician',
+    email: 'rescue.agent@solarconnect.demo',
+    password: 'SolarDemo@123',
+    role: 'rescue_agent',
+    desc: 'Roadside SOS dispatch, live GPS & service invoices',
+  },
+  {
     label: 'Platform Admin',
     email: 'admin@solarconnect.demo',
     password: 'AdminDemo@123',
@@ -59,6 +66,8 @@ function resolveDashboardPath(user: User): string {
       return '/dashboard/expert';
     case 'vendor':
       return '/dashboard/vendor';
+    case 'rescue_agent':
+      return '/dashboard/rescue-agent';
     case 'admin':
       return '/dashboard/admin';
     default:
@@ -204,6 +213,7 @@ export const AuthPage: React.FC = () => {
                     >
                       <option value="customer">Homeowner / EV Driver</option>
                       <option value="ev_host">Private EV Charger Host</option>
+                      <option value="rescue_agent">EV Rescue Service Agent</option>
                       <option value="expert">Solar Energy Consultant</option>
                       <option value="vendor">Solar Installation Vendor</option>
                     </select>
