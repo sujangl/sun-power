@@ -75,3 +75,36 @@ def test_create_property_and_save_3d_design(client: TestClient) -> None:
 
     del_res = client.delete(f"/api/v1/solar-designs/{design['id']}", headers=headers)
     assert del_res.status_code == 204
+
+
+def test_rooftop_photo_and_video_upload(client: TestClient) -> None:
+    headers = _auth_header(client)
+
+    img_res = client.post(
+        "/api/v1/rooftop/uploads",
+        headers=headers,
+        files={"file": ("terrace.jpg", b"\xff\xd8\xff\xe0dummyjpg", "image/jpeg")},
+    )
+    assert img_res.status_code == 200
+    img_payload = img_res.json()
+    assert img_payload["media_type"] == "photo"
+    assert img_payload["url"].startswith("/api/v1/rooftop/media/")
+
+    fetch_img = client.get(img_payload["url"])
+    assert fetch_img.status_code == 200
+    assert fetch_img.content == b"\xff\xd8\xff\xe0dummyjpg"
+
+    vid_res = client.post(
+        "/api/v1/rooftop/uploads",
+        headers=headers,
+        files={"file": ("walkthrough.mp4", b"\x00\x00\x00\x18ftypmp42", "video/mp4")},
+    )
+    assert vid_res.status_code == 200
+    assert vid_res.json()["media_type"] == "video"
+
+    bad_res = client.post(
+        "/api/v1/rooftop/uploads",
+        headers=headers,
+        files={"file": ("script.txt", b"hello", "text/plain")},
+    )
+    assert bad_res.status_code == 400

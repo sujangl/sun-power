@@ -3,18 +3,23 @@ import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { AnimatePresence, motion } from 'framer-motion';
+import { QRCodeSVG } from 'qrcode.react';
 import {
+  Building2,
   CheckCircle2,
   CreditCard,
   Gauge,
   IndianRupee,
+  LocateFixed,
   Lock,
   MapPin,
+  Navigation,
   PlugZap,
   Plus,
   QrCode,
   Search,
   ShieldCheck,
+  Smartphone,
   X,
   Zap,
 } from 'lucide-react';
@@ -23,7 +28,29 @@ import { Footer } from '../components/layout/Footer';
 import { Badge, Button, Card, Input, Select, StatCard } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
 import { evApi, FALLBACK_CHARGERS } from '../services/evApi';
-import type { ChargerBooking, ConnectorType, EVCharger } from '../types/ev';
+import type {
+  ChargerBooking,
+  ConnectorType,
+  EVCharger,
+  PaymentOrder,
+  PaymentReceipt,
+} from '../types/ev';
+
+function buildGoogleMapsDirectionsUrl(
+  destLat: number,
+  destLng: number,
+  originCoords?: { lat: number; lng: number } | null,
+): string {
+  const params = new URLSearchParams({
+    api: '1',
+    destination: `${destLat},${destLng}`,
+    travelmode: 'driving',
+  });
+  if (originCoords) {
+    params.set('origin', `${originCoords.lat},${originCoords.lng}`);
+  }
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
 
 export const EVChargingPage: React.FC = () => {
   const { user } = useAuth();
@@ -59,6 +86,21 @@ export const EVChargingPage: React.FC = () => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [focusedChargerId, setFocusedChargerId] = useState<string | null>(null);
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locatingUser, setLocatingUser] = useState(false);
+
+  // Payment Gateway Checkout state
+  const [checkoutBooking, setCheckoutBooking] = useState<ChargerBooking | null>(null);
+  const [checkoutOrder, setCheckoutOrder] = useState<PaymentOrder | null>(null);
+  const [checkoutReceipt, setCheckoutReceipt] = useState<PaymentReceipt | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card' | 'netbanking'>('upi');
+  const [upiId, setUpiId] = useState('evdriver@okaxis');
+  const [cardNumber, setCardNumber] = useState('4532 8910 3412 8842');
+  const [cardExpiry, setCardExpiry] = useState('09/29');
+  const [cardCvv, setCardCvv] = useState('842');
+  const [selectedBank, setSelectedBank] = useState('HDFC Bank');
+  const [processingPayment, setProcessingPayment] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   useEffect(() => {
     evApi
@@ -134,14 +176,61 @@ export const EVChargingPage: React.FC = () => {
           fillOpacity: 0.9,
           weight: 2.5,
         });
-        marker.bindPopup(`<strong>${ch.title}</strong><br/>${ch.connector_type} • ${ch.power_kw} kW`);
-        marker.on('click', () => setSelectedCharger(ch));
+        const navUrl = buildGoogleMapsDirectionsUrl(ch.latitude, ch.longitude, userCoords);
+        marker.bindPopup(
+          `<div style="font-size:12px;line-height:1.4">
+            <strong>${ch.title}</strong><br/>
+            <span>${ch.connector_type} • ${ch.power_kw} kW • ₹${ch.price_per_kwh_inr}/kWh</span><br/>
+            <a href="${navUrl}" target="_blank" rel="noreferrer" style="color:#0D3B2E;font-weight:700;text-decoration:underline;display:inline-block;margin-top:4px">
+              Navigate in Google Maps →
+            </a>
+          </div>`,
+        );
+        marker.on('click', () => setFocusedChargerId(ch.id));
         marker.addTo(group);
       });
     } catch {
       // Safe fallback when SVG renderer is unavailable (e.g. jsdom)
     }
-  }, [filteredChargers]);
+  }, [filteredChargers, userCoords]);
+
+  const handleLocateMe = () => {
+    if (!navigator.geolocation) {
+      setFeedback('Browser GPS is unavailable. Google Maps links still open directions directly.');
+      return;
+    }
+    setLocatingUser(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords = {
+          lat: Number(pos.coords.latitude.toFixed(5)),
+          lng: Number(pos.coords.longitude.toFixed(5)),
+        };
+        setUserCoords(coords);
+        mapRef.current?.setView([coords.lat, coords.lng], 13, { animate: true });
+        setFeedback(`Origin locked at ${coords.lat}, ${coords.lng} for Google Maps turn-by-turn routes.`);
+        setLocatingUser(false);
+      },
+      () => {
+        setFeedback('Could not read GPS location. Check browser permission or open Google Maps directly.');
+        setLocatingUser(false);
+      },
+      { timeout: 6000 },
+    );
+  };
+
+  const handleOpenCheckout = async (booking: ChargerBooking) => {
+    setCheckoutBooking(booking);
+    setCheckoutReceipt(null);
+    setCheckoutError(null);
+    setCheckoutOrder(null);
+    try {
+      const order = await evApi.createPaymentOrder(booking.id);
+      setCheckoutOrder(order);
+    } catch (err) {
+      setCheckoutError(err instanceof Error ? err.message : 'Unable to initialize payment order.');
+    }
+  };
 
   const handleBookCharger = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,7 +250,8 @@ export const EVChargingPage: React.FC = () => {
       });
       setMyBookings((prev) => [booking, ...prev]);
       setSelectedCharger(null);
-      setFeedback(`Reserved "${booking.charger_title}". Complete payment below to confirm.`);
+      setFeedback(`Slot reserved for "${booking.charger_title}". Complete checkout to confirm.`);
+      await handleOpenCheckout(booking);
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Unable to book charger.');
     } finally {
@@ -169,20 +259,33 @@ export const EVChargingPage: React.FC = () => {
     }
   };
 
-  const handlePayBooking = async (bookingId: string) => {
+  const handleConfirmGatewayPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!checkoutBooking) return;
+    setProcessingPayment(true);
+    setCheckoutError(null);
     try {
-      const order = await evApi.createPaymentOrder(bookingId);
+      const order = checkoutOrder ?? (await evApi.createPaymentOrder(checkoutBooking.id));
+      setCheckoutOrder(order);
       const receipt = await evApi.verifyPayment({
         order_id: order.order_id,
         payment_id: order.sandbox_payment_id,
         signature: order.sandbox_signature,
       });
+      setCheckoutReceipt(receipt);
       setMyBookings((prev) =>
-        prev.map((b) => (b.id === bookingId ? { ...b, payment_status: 'paid' } : b)),
+        prev.map((b) =>
+          b.id === checkoutBooking.id ? { ...b, payment_status: 'paid' } : b,
+        ),
       );
+      setCheckoutBooking((prev) => (prev ? { ...prev, payment_status: 'paid' } : prev));
       setFeedback(`Payment verified! Receipt ${receipt.receipt_number} (₹${receipt.amount_inr}).`);
-    } catch {
-      setFeedback('Could not verify sandbox payment.');
+    } catch (err) {
+      setCheckoutError(
+        err instanceof Error ? err.message : 'Could not verify gateway transaction right now.',
+      );
+    } finally {
+      setProcessingPayment(false);
     }
   };
 
@@ -374,9 +477,24 @@ export const EVChargingPage: React.FC = () => {
                 </button>
               ))}
             </div>
-            <span className="font-mono text-[11px] text-slate-500">
-              Showing {filteredChargers.length} of {chargers.length} chargers
-            </span>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleLocateMe}
+                disabled={locatingUser}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-forest-900 transition hover:bg-forest-50"
+              >
+                <LocateFixed className="h-3.5 w-3.5 text-[#FFC857]" />
+                {locatingUser
+                  ? 'Locating GPS...'
+                  : userCoords
+                    ? 'GPS Origin Active'
+                    : 'Use My GPS Origin'}
+              </button>
+              <span className="font-mono text-[11px] text-slate-500">
+                Showing {filteredChargers.length} of {chargers.length} chargers
+              </span>
+            </div>
           </div>
         </Card>
 
@@ -448,16 +566,27 @@ export const EVChargingPage: React.FC = () => {
                     <p className="tabular-metric font-mono text-[11px] text-slate-500">
                       + ₹{ch.price_per_hour_inr}/hr parking
                     </p>
-                    <Button
-                      className="mt-3 w-full sm:w-auto"
-                      disabled={!ch.is_available}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedCharger(ch);
-                      }}
-                    >
-                      {ch.is_available ? 'Book & Pay' : 'Unavailable'}
-                    </Button>
+                    <div className="mt-3 flex flex-wrap gap-2 sm:flex-col sm:items-end">
+                      <Button
+                        className="w-full sm:w-auto"
+                        disabled={!ch.is_available}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedCharger(ch);
+                        }}
+                      >
+                        {ch.is_available ? 'Book & Pay' : 'Unavailable'}
+                      </Button>
+                      <a
+                        href={buildGoogleMapsDirectionsUrl(ch.latitude, ch.longitude, userCoords)}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-forest-900 transition hover:border-[#FFC857]/60 hover:bg-forest-50 sm:w-auto"
+                      >
+                        <Navigation className="h-3.5 w-3.5 text-[#FFC857]" /> Navigate
+                      </a>
+                    </div>
                   </div>
                 </Card>
               </motion.div>
@@ -467,13 +596,36 @@ export const EVChargingPage: React.FC = () => {
           {/* Interactive Map */}
           <div className="lg:col-span-5">
             <Card className="sticky top-20 overflow-hidden p-4">
-              <div className="mb-3 flex items-center justify-between text-xs">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="flex items-center gap-1.5 font-semibold text-forest-950">
                   <PlugZap className="h-4 w-4 text-[#FFC857]" /> Nearby Chargers Map
                 </span>
-                <span className="font-mono text-[11px] text-slate-500">
-                  {filteredChargers.length} listed • Click card to focus
-                </span>
+                <div className="flex items-center gap-2">
+                  {(() => {
+                    const focused = chargers.find((c) => c.id === focusedChargerId);
+                    if (!focused) {
+                      return (
+                        <span className="font-mono text-[11px] text-slate-500">
+                          {filteredChargers.length} listed • Click card to focus
+                        </span>
+                      );
+                    }
+                    return (
+                      <a
+                        href={buildGoogleMapsDirectionsUrl(
+                          focused.latitude,
+                          focused.longitude,
+                          userCoords,
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#FFC857] px-2.5 py-1 text-[11px] font-bold text-[#0B0D11] transition hover:brightness-95"
+                      >
+                        <Navigation className="h-3 w-3" /> Google Maps: {focused.locality}
+                      </a>
+                    );
+                  })()}
+                </div>
               </div>
               <div
                 ref={mapContainerRef}
@@ -521,9 +673,27 @@ export const EVChargingPage: React.FC = () => {
                       )}
                     </div>
 
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      {(() => {
+                        const matchedCharger = chargers.find((c) => c.id === b.charger_id);
+                        if (!matchedCharger) return null;
+                        return (
+                          <a
+                            href={buildGoogleMapsDirectionsUrl(
+                              matchedCharger.latitude,
+                              matchedCharger.longitude,
+                              userCoords,
+                            )}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-forest-900 transition hover:bg-forest-50"
+                          >
+                            <Navigation className="h-3.5 w-3.5 text-[#FFC857]" /> Navigate
+                          </a>
+                        );
+                      })()}
                       {b.payment_status === 'unpaid' && b.status !== 'cancelled' && (
-                        <Button size="sm" variant="secondary" onClick={() => handlePayBooking(b.id)}>
+                        <Button size="sm" variant="secondary" onClick={() => handleOpenCheckout(b)}>
                           <CreditCard className="h-3.5 w-3.5" /> Pay ₹{b.gross_amount_inr}
                         </Button>
                       )}
@@ -552,15 +722,32 @@ export const EVChargingPage: React.FC = () => {
             className="w-full max-w-lg"
           >
           <Card className="w-full shadow-elevated">
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-3">
               <div>
                 <Badge tone="solar">{selectedCharger.connector_type}</Badge>
                 <h2 className="mt-2 font-display text-xl font-bold text-forest-950">
                   Reserve {selectedCharger.title}
                 </h2>
-                <p className="text-xs text-slate-500">
-                  {selectedCharger.locality} • ₹{selectedCharger.price_per_kwh_inr}/kWh
-                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                  <span>
+                    {selectedCharger.locality} •{' '}
+                    <span className="font-mono tabular-metric">
+                      ₹{selectedCharger.price_per_kwh_inr}/kWh
+                    </span>
+                  </span>
+                  <a
+                    href={buildGoogleMapsDirectionsUrl(
+                      selectedCharger.latitude,
+                      selectedCharger.longitude,
+                      userCoords,
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-forest-900 underline decoration-[#FFC857] hover:text-forest-700"
+                  >
+                    <Navigation className="h-3 w-3 text-[#FFC857]" /> Navigate via Google Maps
+                  </a>
+                </div>
               </div>
               <button
                 type="button"
@@ -575,47 +762,47 @@ export const EVChargingPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">Date</label>
-                  <input
+                  <Input
                     type="date"
                     required
                     value={bookingDate}
                     onChange={(e) => setBookingDate(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    className="mt-1 font-mono tabular-metric"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">Time Slot</label>
-                  <input
+                  <Input
                     type="text"
                     required
                     value={timeSlot}
                     onChange={(e) => setTimeSlot(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    className="mt-1 font-mono"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">Duration (hrs)</label>
-                  <input
+                  <Input
                     type="number"
                     min={0.5}
                     max={12}
                     step={0.5}
                     value={durationHours}
                     onChange={(e) => setDurationHours(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    className="mt-1 font-mono tabular-metric"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">Est. Energy (kWh)</label>
-                  <input
+                  <Input
                     type="number"
                     min={1}
                     max={150}
                     value={estimatedKwh}
                     onChange={(e) => setEstimatedKwh(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    className="mt-1 font-mono tabular-metric"
                   />
                 </div>
               </div>
@@ -623,7 +810,7 @@ export const EVChargingPage: React.FC = () => {
               <div className="rounded-xl bg-forest-50 p-3.5 text-xs">
                 <div className="flex justify-between font-bold text-forest-950">
                   <span>Estimated Total</span>
-                  <span>
+                  <span className="font-mono tabular-metric">
                     ₹
                     {(
                       estimatedKwh * selectedCharger.price_per_kwh_inr +
@@ -632,8 +819,8 @@ export const EVChargingPage: React.FC = () => {
                   </span>
                 </div>
                 <p className="mt-1 flex items-center gap-1 text-slate-600">
-                  <ShieldCheck className="h-3.5 w-3.5 text-forest-700" /> Verified via HMAC-SHA256
-                  sandbox checkout after booking.
+                  <ShieldCheck className="h-3.5 w-3.5 text-forest-700" /> Proceeds directly to
+                  SolarConnect Pay Gateway (UPI / Card / NetBanking) to lock your slot.
                 </p>
               </div>
 
@@ -642,11 +829,266 @@ export const EVChargingPage: React.FC = () => {
                   Cancel
                 </Button>
                 <Button type="submit" disabled={submitting}>
-                  {user ? 'Reserve Charging Slot' : 'Sign in to Book'}
+                  {user
+                    ? submitting
+                      ? 'Creating Slot Order...'
+                      : 'Reserve & Proceed to Payment'
+                    : 'Sign in to Book'}
                 </Button>
               </div>
             </form>
           </Card>
+          </motion.div>
+        </motion.div>
+      )}
+      </AnimatePresence>
+
+      {/* Payment Gateway Checkout Modal */}
+      <AnimatePresence>
+      {checkoutBooking && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            className="w-full max-w-lg"
+          >
+            <Card className="w-full shadow-elevated">
+              <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Badge tone="solar">SolarConnect Pay Gateway</Badge>
+                    <Badge tone="forest">Sandbox Mode</Badge>
+                  </div>
+                  <h2 className="mt-2 font-display text-xl font-bold text-forest-950">
+                    {checkoutReceipt ? 'Slot Confirmed & Payment Verified' : 'Complete Slot Payment'}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {checkoutBooking.charger_title} • {checkoutBooking.booking_date} (
+                    {checkoutBooking.time_slot})
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCheckoutBooking(null)}
+                  className="rounded-lg p-1 text-slate-400"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {checkoutReceipt ? (
+                <div className="mt-5 space-y-4">
+                  <div className="rounded-2xl border border-forest-900/20 bg-forest-50/70 p-4 text-xs">
+                    <div className="flex items-center gap-2 font-bold text-forest-950">
+                      <CheckCircle2 className="h-4 w-4 text-[#FFC857]" />
+                      Payment Verified via HMAC-SHA256 Gateway
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-3">
+                      <div>
+                        <p className="text-slate-500">Receipt No</p>
+                        <p className="font-mono font-bold text-forest-950">
+                          {checkoutReceipt.receipt_number}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-slate-500">Amount Paid</p>
+                        <p className="font-mono font-bold tabular-metric text-forest-950">
+                          ₹{checkoutReceipt.amount_inr}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-slate-500">Order ID</p>
+                        <p className="font-mono text-[11px] text-slate-600">
+                          {checkoutReceipt.order_id}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-slate-500">Payment Ref</p>
+                        <p className="font-mono text-[11px] text-slate-600">
+                          {checkoutReceipt.payment_id}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap justify-between gap-2">
+                    {(() => {
+                      const ch = chargers.find((c) => c.id === checkoutBooking.charger_id);
+                      if (!ch) return <span />;
+                      return (
+                        <a
+                          href={buildGoogleMapsDirectionsUrl(ch.latitude, ch.longitude, userCoords)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFC857] px-4 py-2 text-xs font-bold text-[#0B0D11] transition hover:brightness-95"
+                        >
+                          <Navigation className="h-3.5 w-3.5" /> Navigate on Google Maps
+                        </a>
+                      );
+                    })()}
+                    <Button onClick={() => setCheckoutBooking(null)}>Done</Button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleConfirmGatewayPayment} className="mt-4 space-y-4">
+                  <div className="flex items-center justify-between rounded-xl bg-forest-50 p-3.5 text-xs">
+                    <div>
+                      <p className="font-semibold text-forest-950">Payable Amount</p>
+                      <p className="text-[11px] text-slate-500">
+                        {checkoutBooking.estimated_kwh} kWh • {checkoutBooking.duration_hours} hrs •{' '}
+                        {checkoutOrder ? `Order ${checkoutOrder.order_id}` : 'Generating order...'}
+                      </p>
+                    </div>
+                    <span className="font-mono text-2xl font-bold tabular-metric text-forest-950">
+                      ₹{checkoutBooking.gross_amount_inr}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    {[
+                      { id: 'upi' as const, label: 'UPI / QR', icon: <Smartphone className="h-3.5 w-3.5" /> },
+                      { id: 'card' as const, label: 'Card', icon: <CreditCard className="h-3.5 w-3.5" /> },
+                      { id: 'netbanking' as const, label: 'NetBanking', icon: <Building2 className="h-3.5 w-3.5" /> },
+                    ].map((method) => (
+                      <button
+                        key={method.id}
+                        type="button"
+                        onClick={() => setPaymentMethod(method.id)}
+                        className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 font-semibold transition ${
+                          paymentMethod === method.id
+                            ? 'border-[#FFC857] bg-[#FFC857] text-[#0B0D11]'
+                            : 'border-slate-200 text-slate-600 hover:bg-forest-50'
+                        }`}
+                      >
+                        {method.icon} {method.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {paymentMethod === 'upi' && (
+                    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 p-3.5">
+                      <div className="rounded-lg bg-white p-2">
+                        <QRCodeSVG
+                          value={`upi://pay?pa=solarconnect@icici&pn=SolarConnect&am=${checkoutBooking.gross_amount_inr}&tn=${checkoutBooking.id}`}
+                          size={88}
+                        />
+                      </div>
+                      <div className="min-w-[200px] flex-1 space-y-2 text-xs">
+                        <label className="block font-semibold text-slate-700">
+                          UPI ID / Instant Handle
+                        </label>
+                        <Input
+                          type="text"
+                          required
+                          value={upiId}
+                          onChange={(e) => setUpiId(e.target.value)}
+                          placeholder="username@okaxis"
+                          className="font-mono text-xs"
+                        />
+                        <div className="flex flex-wrap gap-1.5">
+                          {['GPay', 'PhonePe', 'Paytm'].map((app) => (
+                            <span
+                              key={app}
+                              className="rounded-md bg-forest-50 px-2 py-0.5 text-[11px] font-semibold text-forest-900"
+                            >
+                              {app} Supported
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {paymentMethod === 'card' && (
+                    <div className="space-y-3 rounded-xl border border-slate-200 p-3.5 text-xs">
+                      <div>
+                        <label className="block font-semibold text-slate-700">
+                          Test Card Number (Sandbox)
+                        </label>
+                        <Input
+                          type="text"
+                          required
+                          value={cardNumber}
+                          onChange={(e) => setCardNumber(e.target.value)}
+                          className="mt-1 font-mono tabular-metric"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block font-semibold text-slate-700">Expiry</label>
+                          <Input
+                            type="text"
+                            required
+                            value={cardExpiry}
+                            onChange={(e) => setCardExpiry(e.target.value)}
+                            className="mt-1 font-mono tabular-metric"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-slate-700">CVV</label>
+                          <Input
+                            type="password"
+                            required
+                            maxLength={4}
+                            value={cardCvv}
+                            onChange={(e) => setCardCvv(e.target.value)}
+                            className="mt-1 font-mono tabular-metric"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {paymentMethod === 'netbanking' && (
+                    <div className="space-y-2 rounded-xl border border-slate-200 p-3.5 text-xs">
+                      <label className="block font-semibold text-slate-700">Select Bank</label>
+                      <Select
+                        value={selectedBank}
+                        onChange={(e) => setSelectedBank(e.target.value)}
+                      >
+                        <option value="HDFC Bank">HDFC Bank</option>
+                        <option value="ICICI Bank">ICICI Bank</option>
+                        <option value="State Bank of India">State Bank of India</option>
+                        <option value="Axis Bank">Axis Bank</option>
+                      </Select>
+                    </div>
+                  )}
+
+                  {checkoutError && (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                      {checkoutError}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="flex items-center gap-1 text-[11px] text-slate-500">
+                      <ShieldCheck className="h-3.5 w-3.5 text-forest-700" /> Sandbox checkout • Zero real charge
+                    </span>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setCheckoutBooking(null)}
+                      >
+                        Pay Later
+                      </Button>
+                      <Button type="submit" disabled={processingPayment}>
+                        <CreditCard className="h-3.5 w-3.5" />
+                        {processingPayment
+                          ? 'Verifying Payment...'
+                          : `Pay ₹${checkoutBooking.gross_amount_inr}`}
+                      </Button>
+                    </div>
+                  </div>
+                </form>
+              )}
+            </Card>
           </motion.div>
         </motion.div>
       )}
@@ -672,12 +1114,12 @@ export const EVChargingPage: React.FC = () => {
               <label className="block text-xs font-semibold text-slate-700">
                 Enter Charger QR Token (try SC-EV-IND001)
               </label>
-              <input
+              <Input
                 type="text"
                 required
                 value={qrInput}
                 onChange={(e) => setQrInput(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                className="font-mono"
               />
               <Button type="submit" className="w-full">
                 Lookup Charger
@@ -707,56 +1149,53 @@ export const EVChargingPage: React.FC = () => {
               </button>
             </div>
             <form onSubmit={handleCreateCharger} className="mt-4 space-y-3">
-              <input
+              <Input
                 type="text"
                 required
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="Charger title (e.g. Jayanagar Solar EV Point)"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
               />
               <div className="grid grid-cols-3 gap-2">
-                <select
+                <Select
                   value={newConnector}
                   onChange={(e) => setNewConnector(e.target.value as ConnectorType)}
-                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs"
+                  className="text-xs"
                 >
                   <option value="Type 2">Type 2</option>
                   <option value="CCS2">CCS2</option>
                   <option value="Bharat AC-001">Bharat AC-001</option>
                   <option value="16A Socket">16A Socket</option>
-                </select>
-                <input
+                </Select>
+                <Input
                   type="number"
                   step={0.1}
                   value={newPowerKw}
                   onChange={(e) => setNewPowerKw(Number(e.target.value))}
                   placeholder="kW"
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="font-mono text-xs tabular-metric"
                 />
-                <input
+                <Input
                   type="number"
                   value={newPriceKwh}
                   onChange={(e) => setNewPriceKwh(Number(e.target.value))}
                   placeholder="₹/kWh"
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  className="font-mono text-xs tabular-metric"
                 />
               </div>
-              <input
+              <Input
                 type="text"
                 required
                 value={newLocality}
                 onChange={(e) => setNewLocality(e.target.value)}
                 placeholder="Public locality (e.g. Jayanagar 4th Block)"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
               />
-              <input
+              <Input
                 type="text"
                 required
                 value={newAddress}
                 onChange={(e) => setNewAddress(e.target.value)}
                 placeholder="Exact street address (shared only after booking accepted)"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
               />
               <Button type="submit" className="w-full">
                 {user ? 'Publish Charger Listing' : 'Sign in to List Charger'}

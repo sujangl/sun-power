@@ -27,7 +27,18 @@ describe('EVChargingPage', () => {
     expect(screen.getByText(/Koramangala Solar Villa CCS2 Hub/i)).toBeInTheDocument();
     expect(screen.queryByText(/Solar Carport Type-2 Fast AC/i)).not.toBeInTheDocument();
 
+    const navLinks = screen.getAllByRole('link', { name: /Navigate/i });
+    expect(navLinks.length).toBeGreaterThan(0);
+    expect(navLinks[0]).toHaveAttribute(
+      'href',
+      expect.stringContaining('https://www.google.com/maps/dir/'),
+    );
+
     fireEvent.click(screen.getByRole('button', { name: /Book & Pay/i }));
     expect(screen.getByText(/Reserve Koramangala Solar Villa CCS2 Hub/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Navigate via Google Maps/i })).toHaveAttribute(
+      'href',
+      expect.stringContaining('12.9352%2C77.6245'),
+    );
   });
 });

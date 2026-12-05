@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -64,5 +64,37 @@ describe('ThreeDSolarDesignPage', () => {
     expect(screen.getByText(/Cleared all panels\./i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Auto-Fill Grid/i }));
     expect(screen.getByText(/Auto-placed/i)).toBeInTheDocument();
+  });
+
+  it('supports photo and video uploads in 3D Solar Studio', async () => {
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <MemoryRouter>
+            <ThreeDSolarDesignPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText(/Rooftop Photos & Walkthrough Videos/i)).toBeInTheDocument();
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input).toBeTruthy();
+
+    const photoFile = new File(['photo-bytes'], 'terrace.png', { type: 'image/png' });
+    const videoFile = new File(['video-bytes'], 'walkthrough.mp4', { type: 'video/mp4' });
+    fireEvent.change(input, { target: { files: [photoFile, videoFile] } });
+
+    await waitFor(() => {
+      expect(screen.getByText('terrace.png')).toBeInTheDocument();
+      expect(screen.getByText('walkthrough.mp4')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Pin to 3D/i }));
+    expect(screen.getByText(/Pinned 3D Reference Photo/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Remove terrace\.png/i }));
+    expect(screen.queryByText('terrace.png')).not.toBeInTheDocument();
   });
 });

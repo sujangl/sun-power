@@ -1,5 +1,14 @@
-const API_BASE =
+export const API_BASE =
   import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') || 'http://localhost:8000/api/v1';
+
+export function resolveBackendMediaUrl(pathOrUrl: string): string {
+  if (!pathOrUrl) return pathOrUrl;
+  if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://') || pathOrUrl.startsWith('blob:')) {
+    return pathOrUrl;
+  }
+  const origin = API_BASE.replace(/\/api\/v1$/, '');
+  return `${origin}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
+}
 
 const ACCESS_KEY = 'sc_access_token';
 const REFRESH_KEY = 'sc_refresh_token';

@@ -1,6 +1,10 @@
-from typing import List
+import os
+import secrets
+from pathlib import Path
+from typing import Dict, List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
@@ -16,6 +20,16 @@ from app.schemas.rooftop import (
 )
 
 router = APIRouter(tags=["Rooftop & 3D Solar Design"])
+
+ROOFTOP_UPLOAD_DIR = Path("uploads/rooftop")
+ALLOWED_ROOFTOP_MIME_TYPES = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "video/mp4": ".mp4",
+    "video/webm": ".webm",
+}
+MAX_ROOFTOP_UPLOAD_BYTES = 25 * 1024 * 1024
 
 
 def _compute_suitability(roof_length_m: float, roof_width_m: float, roof_type: str, parapet_height_m: float) -> tuple[float, int]:
@@ -138,3 +152,42 @@ def delete_solar_design(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Solar design not found.")
     db.delete(design)
     db.commit()
+
+
+@router.post("/rooftop/uploads")
+async def upload_rooftop_media(
+    file: UploadFile = File(...),
+    _current_user: User = Depends(get_current_user),
+) -> Dict[str, str]:
+    """Validate and store rooftop site photo or walkthrough video for 3D modeling."""
+    if file.content_type not in ALLOWED_ROOFTOP_MIME_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported media type. Allowed: JPEG, PNG, WEBP, MP4, WEBM.",
+        )
+    content = await file.read()
+    if len(content) > MAX_ROOFTOP_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="File exceeds 25 MB limit.",
+        )
+    ROOFTOP_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    ext = ALLOWED_ROOFTOP_MIME_TYPES[file.content_type]
+    filename = f"{secrets.token_hex(12)}{ext}"
+    dest = ROOFTOP_UPLOAD_DIR / filename
+    dest.write_bytes(content)
+    media_kind = "video" if file.content_type.startswith("video/") else "photo"
+    return {
+        "url": f"/api/v1/rooftop/media/{filename}",
+        "filename": filename,
+        "media_type": media_kind,
+    }
+
+
+@router.get("/rooftop/media/{filename}")
+def serve_rooftop_media(filename: str) -> FileResponse:
+    safe_name = os.path.basename(filename)
+    path = ROOFTOP_UPLOAD_DIR / safe_name
+    if not path.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media file not found.")
+    return FileResponse(path)

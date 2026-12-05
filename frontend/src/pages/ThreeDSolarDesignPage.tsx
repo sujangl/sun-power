@@ -1,24 +1,32 @@
 import React, { Component, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Box,
   Calculator,
   Camera,
   CopyCheck,
   Download,
+  Film,
+  ImagePlus,
   Layers,
   MousePointerClick,
+  Play,
   RotateCw,
   Save,
   Sparkles,
   Sun,
   Trash2,
+  Upload,
+  Video,
+  X,
   Zap,
 } from 'lucide-react';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Footer } from '../components/layout/Footer';
 import { Badge, Button, Card, Input, Select, StatCard } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
+import { resolveBackendMediaUrl } from '../services/apiClient';
 import { rooftopApi } from '../services/rooftopApi';
 import {
   SolarRoofScene,
@@ -26,7 +34,7 @@ import {
   type PlacementMode,
   type ViewMode,
 } from '../three/SolarRoofScene';
-import type { PlacedPanel, RoofType, SolarDesign } from '../types/rooftop';
+import type { PlacedPanel, RoofType, RooftopSiteMediaItem, SolarDesign } from '../types/rooftop';
 import {
   autoFillOptimalPanels,
   canPlacePanel,
@@ -90,6 +98,22 @@ export const ThreeDSolarDesignPage: React.FC = () => {
   const [slotA, setSlotA] = useState<SnapshotSlot | null>(null);
   const [slotB, setSlotB] = useState<SnapshotSlot | null>(null);
 
+  // Rooftop Site Photo & Walkthrough Video state
+  const [siteMedia, setSiteMedia] = useState<RooftopSiteMediaItem[]>(() => {
+    try {
+      const raw = localStorage.getItem('sc_3d_site_media');
+      return raw ? (JSON.parse(raw) as RooftopSiteMediaItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [mediaTag, setMediaTag] =
+    useState<RooftopSiteMediaItem['tag']>('Main Terrace');
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const [previewMedia, setPreviewMedia] = useState<RooftopSiteMediaItem | null>(null);
+  const [pinnedPhotoId, setPinnedPhotoId] = useState<string | null>(null);
+
   const shadingLossPct = useMemo(
     () =>
       estimateShadingLossPct(
@@ -122,6 +146,95 @@ export const ThreeDSolarDesignPage: React.FC = () => {
         // Ignore if backend offline
       });
   }, [user]);
+
+  useEffect(() => {
+    try {
+      const persisted = siteMedia.filter((m) => m.storage === 'server');
+      localStorage.setItem('sc_3d_site_media', JSON.stringify(persisted));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [siteMedia]);
+
+  const handleMediaFiles = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+
+    const allowedTypes = new Set([
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'video/mp4',
+      'video/webm',
+    ]);
+    const maxBytes = 25 * 1024 * 1024;
+    setUploadingMedia(true);
+
+    const added: RooftopSiteMediaItem[] = [];
+    for (const file of files) {
+      if (!allowedTypes.has(file.type)) {
+        setFeedback(`Unsupported file "${file.name}". Use JPG, PNG, WEBP, MP4, or WEBM.`);
+        continue;
+      }
+      if (file.size > maxBytes) {
+        setFeedback(`"${file.name}" exceeds the 25 MB upload limit.`);
+        continue;
+      }
+
+      const inferredKind: 'photo' | 'video' = file.type.startsWith('video/') ? 'video' : 'photo';
+      const inferredTag: RooftopSiteMediaItem['tag'] =
+        inferredKind === 'video' ? 'Walkthrough Video' : mediaTag;
+
+      if (user) {
+        try {
+          const uploaded = await rooftopApi.uploadMedia(file);
+          added.push({
+            id: `media-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            name: file.name,
+            url: resolveBackendMediaUrl(uploaded.url),
+            media_type: uploaded.media_type,
+            tag: inferredTag,
+            size_kb: Math.max(1, Math.round(file.size / 1024)),
+            storage: 'server',
+          });
+          continue;
+        } catch {
+          // Fall back to instant browser object URL if backend is unreachable
+        }
+      }
+
+      const localUrl = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : '';
+      added.push({
+        id: `media-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name: file.name,
+        url: localUrl,
+        media_type: inferredKind,
+        tag: inferredTag,
+        size_kb: Math.max(1, Math.round(file.size / 1024)),
+        storage: 'local',
+      });
+    }
+
+    if (added.length > 0) {
+      setSiteMedia((prev) => [...added, ...prev]);
+      setFeedback(
+        `Attached ${added.length} rooftop ${added.length === 1 ? 'media file' : 'media files'} to this 3D studio session.`,
+      );
+    }
+    setUploadingMedia(false);
+  };
+
+  const handleRemoveMedia = (id: string) => {
+    setSiteMedia((prev) => {
+      const target = prev.find((m) => m.id === id);
+      if (target && target.storage === 'local' && target.url.startsWith('blob:') && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(target.url);
+      }
+      return prev.filter((m) => m.id !== id);
+    });
+    if (pinnedPhotoId === id) setPinnedPhotoId(null);
+    if (previewMedia?.id === id) setPreviewMedia(null);
+  };
 
   const handleAddPanel = (x: number, z: number) => {
     const check = canPlacePanel(
@@ -225,6 +338,13 @@ export const ThreeDSolarDesignPage: React.FC = () => {
       annual_yield_kwh: annualYieldKwh,
       shading_loss_pct: shadingLossPct,
       panels,
+      site_media: siteMedia.map(({ name, media_type, tag, size_kb, storage }) => ({
+        name,
+        media_type,
+        tag,
+        size_kb,
+        storage,
+      })),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -414,6 +534,39 @@ export const ThreeDSolarDesignPage: React.FC = () => {
                   onRemovePanel={handleRemovePanel}
                 />
               </SceneErrorBoundary>
+
+              {(() => {
+                const pinned = siteMedia.find(
+                  (m) => m.id === pinnedPhotoId && m.media_type === 'photo',
+                );
+                if (!pinned) return null;
+                return (
+                  <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-[#FFC857]/35 bg-forest-50/70 p-3 text-xs">
+                    {pinned.url && (
+                      <img
+                        src={pinned.url}
+                        alt={pinned.name}
+                        className="h-20 w-28 rounded-lg object-cover border border-slate-200"
+                      />
+                    )}
+                    <div className="min-w-[180px] flex-1">
+                      <Badge tone="solar">Pinned 3D Reference Photo</Badge>
+                      <p className="mt-1 font-semibold text-forest-950">{pinned.name}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {pinned.tag} • Compare roof parapets &amp; water tank offset alongside 3D model
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={() => setPreviewMedia(pinned)}>
+                        Zoom Photo
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setPinnedPhotoId(null)}>
+                        Unpin
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })()}
             </Card>
 
             {/* A/B Comparison Strip */}
@@ -492,6 +645,173 @@ export const ThreeDSolarDesignPage: React.FC = () => {
                   </div>
                 ))}
               </div>
+            </Card>
+
+            {/* Rooftop Site Photo & Video Reference Studio */}
+            <Card>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <ImagePlus className="h-4 w-4 text-[#FFC857]" />
+                  <div>
+                    <h2 className="font-display text-base font-bold text-forest-950">
+                      Rooftop Photos &amp; Walkthrough Videos
+                    </h2>
+                    <p className="text-[11px] text-slate-500">
+                      Upload actual terrace photos or walkthrough clips (JPG, PNG, WEBP, MP4, WEBM)
+                      to reference obstructions &amp; dimensions while modeling in 3D.
+                    </p>
+                  </div>
+                </div>
+                <Select
+                  aria-label="Media Reference Category"
+                  value={mediaTag}
+                  onChange={(e) =>
+                    setMediaTag(e.target.value as RooftopSiteMediaItem['tag'])
+                  }
+                  className="w-48 text-xs"
+                >
+                  <option value="Main Terrace">Main Terrace</option>
+                  <option value="Obstruction / Shade">Obstruction / Shade</option>
+                  <option value="Inverter & Meter">Inverter &amp; Meter</option>
+                  <option value="Walkthrough Video">Walkthrough Video</option>
+                </Select>
+              </div>
+
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragActive(true);
+                }}
+                onDragLeave={() => setDragActive(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragActive(false);
+                  void handleMediaFiles(e.dataTransfer.files);
+                }}
+                className={`mt-4 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-5 text-center transition ${
+                  dragActive
+                    ? 'border-[#FFC857] bg-[#FFC857]/10'
+                    : 'border-slate-200 bg-forest-50/35 hover:border-[#FFC857]/50'
+                }`}
+              >
+                <div className="flex items-center gap-2 text-[#FFC857]">
+                  <Upload className="h-5 w-5" />
+                  <Video className="h-5 w-5" />
+                </div>
+                <p className="mt-2 text-xs font-semibold text-forest-950">
+                  Drag &amp; drop rooftop photos or site videos here
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Up to 25 MB per file •{' '}
+                  {user
+                    ? 'Saved securely to your SolarConnect workspace'
+                    : 'Instant studio preview (sign in to persist across devices)'}
+                </p>
+                <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#FFC857] px-3.5 py-2 text-xs font-bold text-[#0B0D11] transition hover:brightness-95">
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  {uploadingMedia ? 'Uploading Media...' : 'Upload Photos / Videos'}
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                    onChange={(e) => {
+                      if (e.target.files) {
+                        void handleMediaFiles(e.target.files);
+                        e.target.value = '';
+                      }
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {siteMedia.length > 0 && (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+                  {siteMedia.map((item) => (
+                    <div
+                      key={item.id}
+                      className="overflow-hidden rounded-xl border border-slate-200 bg-white text-xs shadow-sm"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setPreviewMedia(item)}
+                        className="group relative flex h-32 w-full items-center justify-center overflow-hidden bg-slate-900"
+                      >
+                        {item.media_type === 'video' ? (
+                          <>
+                            {item.url ? (
+                              <video
+                                src={item.url}
+                                muted
+                                playsInline
+                                className="h-full w-full object-cover opacity-80"
+                              />
+                            ) : (
+                              <Film className="h-8 w-8 text-slate-400" />
+                            )}
+                            <span className="absolute flex h-9 w-9 items-center justify-center rounded-full bg-[#FFC857] text-[#0B0D11] shadow-md transition group-hover:scale-105">
+                              <Play className="ml-0.5 h-4 w-4" />
+                            </span>
+                          </>
+                        ) : item.url ? (
+                          <img
+                            src={item.url}
+                            alt={item.name}
+                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                          />
+                        ) : (
+                          <Camera className="h-8 w-8 text-slate-400" />
+                        )}
+                        <span className="absolute left-2 top-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                          {item.media_type}
+                        </span>
+                      </button>
+                      <div className="p-2.5">
+                        <p className="truncate font-semibold text-forest-950" title={item.name}>
+                          {item.name}
+                        </p>
+                        <p className="mt-0.5 font-mono text-[10px] tabular-metric text-slate-500">
+                          {item.tag} • {item.size_kb} KB
+                        </p>
+                        <div className="mt-2 flex items-center justify-between gap-1.5">
+                          <div className="flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewMedia(item)}
+                              className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-forest-900 hover:bg-forest-50"
+                            >
+                              Inspect
+                            </button>
+                            {item.media_type === 'photo' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPinnedPhotoId((cur) => (cur === item.id ? null : item.id))
+                                }
+                                className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                                  pinnedPhotoId === item.id
+                                    ? 'bg-[#FFC857] text-[#0B0D11]'
+                                    : 'border border-slate-200 text-slate-600 hover:bg-forest-50'
+                                }`}
+                              >
+                                {pinnedPhotoId === item.id ? 'Pinned' : 'Pin to 3D'}
+                              </button>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${item.name}`}
+                            onClick={() => handleRemoveMedia(item.id)}
+                            className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
           </div>
 
@@ -719,6 +1039,54 @@ export const ThreeDSolarDesignPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Site Media Preview Lightbox */}
+      <AnimatePresence>
+      {previewMedia && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <Card className="w-full max-w-3xl shadow-elevated">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <Badge tone="solar">{previewMedia.tag}</Badge>
+                <h2 className="mt-1.5 font-display text-lg font-bold text-forest-950">
+                  {previewMedia.name}
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close media preview"
+                onClick={() => setPreviewMedia(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-forest-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="mt-4 overflow-hidden rounded-xl bg-black">
+              {previewMedia.media_type === 'video' ? (
+                <video
+                  src={previewMedia.url}
+                  controls
+                  playsInline
+                  autoPlay
+                  className="max-h-[65vh] w-full object-contain"
+                />
+              ) : (
+                <img
+                  src={previewMedia.url}
+                  alt={previewMedia.name}
+                  className="max-h-[65vh] w-full object-contain"
+                />
+              )}
+            </div>
+          </Card>
+        </motion.div>
+      )}
+      </AnimatePresence>
 
       <Footer />
     </div>

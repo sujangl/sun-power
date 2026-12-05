@@ -1,5 +1,21 @@
 export type RoofType = 'flat_rcc' | 'sloped_metal' | 'tiled';
 
+export interface RooftopMediaUploadResponse {
+  url: string;
+  filename: string;
+  media_type: 'photo' | 'video';
+}
+
+export interface RooftopSiteMediaItem {
+  id: string;
+  name: string;
+  url: string;
+  media_type: 'photo' | 'video';
+  tag: 'Main Terrace' | 'Obstruction / Shade' | 'Inverter & Meter' | 'Walkthrough Video';
+  size_kb: number;
+  storage: 'server' | 'local';
+}
+
 export interface PlacedPanel {
   id: string;
   x: number;

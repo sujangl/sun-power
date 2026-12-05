@@ -1,5 +1,11 @@
 import { apiFetch } from './apiClient';
-import type { PlacedPanel, PropertyProfile, RoofType, SolarDesign } from '../types/rooftop';
+import type {
+  PlacedPanel,
+  PropertyProfile,
+  RoofType,
+  RooftopMediaUploadResponse,
+  SolarDesign,
+} from '../types/rooftop';
 
 export const rooftopApi = {
   listProperties: () => apiFetch<PropertyProfile[]>('/properties'),
@@ -48,4 +54,13 @@ export const rooftopApi = {
 
   deleteDesign: (designId: string) =>
     apiFetch<void>(`/solar-designs/${designId}`, { method: 'DELETE' }),
+
+  uploadMedia: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return apiFetch<RooftopMediaUploadResponse>('/rooftop/uploads', {
+      method: 'POST',
+      body: form,
+    });
+  },
 };
