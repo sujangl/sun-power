@@ -45,6 +45,25 @@ def get_current_user(
     return user
 
 
+def get_optional_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """Return the authenticated user when a valid Bearer token is present, otherwise None."""
+    if credentials is None:
+        return None
+    try:
+        payload = decode_token(credentials.credentials)
+    except jwt.PyJWTError:
+        return None
+    if payload.get("type") != "access":
+        return None
+    user = db.get(User, payload.get("sub"))
+    if not user or not user.is_active:
+        return None
+    return user
+
+
 def require_roles(*allowed_roles: str):
     """Dependency factory enforcing that the authenticated user holds at least one allowed role."""
 

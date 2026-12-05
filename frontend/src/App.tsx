@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import type { UserRole } from './types';
 import { HomePage } from './pages/HomePage';
 import { AuthPage } from './pages/AuthPage';
+import { SolarCalculatorPage } from './pages/SolarCalculatorPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 import { CustomerDashboardPage } from './pages/dashboards/CustomerDashboardPage';
 import { EVHostDashboardPage } from './pages/dashboards/EVHostDashboardPage';
@@ -46,16 +47,7 @@ export const AppRoutes: React.FC = () => (
     <Route path="/auth" element={<AuthPage />} />
 
     {/* Core Feature Modules (implemented step-by-step across milestones) */}
-    <Route
-      path="/calculator"
-      element={
-        <ModulePlaceholderPage
-          title="Solar Energy, Cost, Savings & 25-Year ROI Calculator"
-          milestone="Next Up — Milestone 2"
-          description="Regional DISCOM tariffs, PM Surya Ghar subsidies, 25-year degradation curves, and net-metering usage bill simulator."
-        />
-      }
-    />
+    <Route path="/calculator" element={<SolarCalculatorPage />} />
     <Route
       path="/3d-design"
       element={
