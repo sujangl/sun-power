@@ -43,3 +43,25 @@ export function buildHostPaymentAccount(charger: Pick<
     },
   };
 }
+
+export function extractQrTokenFromScan(rawValue: string): string {
+  const trimmed = rawValue.trim();
+  const explicitMatch = trimmed.match(/SC-EV-[A-Z0-9]+/i);
+  if (explicitMatch) {
+    return explicitMatch[0].toUpperCase();
+  }
+  if (trimmed.startsWith('upi://') || trimmed.includes('tn=')) {
+    try {
+      const qs = trimmed.includes('?') ? trimmed.split('?')[1] : trimmed;
+      const params = new URLSearchParams(qs);
+      const tn = params.get('tn');
+      if (tn) {
+        const inner = tn.match(/SC-EV-[A-Z0-9]+/i);
+        return (inner ? inner[0] : tn).trim();
+      }
+    } catch {
+      // Fall back to trimmed value
+    }
+  }
+  return trimmed;
+}

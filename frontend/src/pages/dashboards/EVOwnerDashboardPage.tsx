@@ -33,7 +33,8 @@ import {
 import { ROLE_WORKSPACE_CONFIGS } from '../../config/dashboardNav';
 import { dashboardApi } from '../../services/dashboardApi';
 import { evApi, FALLBACK_CHARGERS } from '../../services/evApi';
-import { buildHostPaymentAccount } from '../../utils/evPaymentAccount';
+import { QrCameraScanner } from '../../components/ev/QrCameraScanner';
+import { buildHostPaymentAccount, extractQrTokenFromScan } from '../../utils/evPaymentAccount';
 import type { EVCharger, PaymentReceipt } from '../../types/ev';
 import type { EVOwnerDashboardData } from '../../types/dashboard';
 import { Badge, Button, Card, Input, Select, StatCard } from '../../components/ui/Primitives';
@@ -113,17 +114,17 @@ export const EVOwnerDashboardPage: React.FC = () => {
     }
   };
 
-  const handleQrLookup = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const lookupQrToken = async (raw: string) => {
+    const cleaned = extractQrTokenFromScan(raw);
     setQrReceipt(null);
     try {
-      const ch = await evApi.lookupQr(qrInput.trim());
+      const ch = await evApi.lookupQr(cleaned);
       setQrCharger(ch);
       setQrResult(
         `Verified Station: ${ch.title} (${ch.connector_type}, ${ch.power_kw} kW, ₹${ch.price_per_kwh_inr}/kWh) at ${ch.locality}`,
       );
     } catch {
-      const tokenUpper = qrInput.trim().toUpperCase();
+      const tokenUpper = cleaned.toUpperCase();
       const dashMatch = data?.nearby_chargers.find(
         (c) => c.qr_token.toUpperCase() === tokenUpper,
       );
@@ -158,6 +159,11 @@ export const EVOwnerDashboardPage: React.FC = () => {
           : 'No verified EV charger found for that QR code.',
       );
     }
+  };
+
+  const handleQrLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await lookupQrToken(qrInput);
   };
 
   const handlePayQrStation = async () => {
@@ -328,10 +334,18 @@ export const EVOwnerDashboardPage: React.FC = () => {
               <h2 className="font-display text-lg font-bold text-forest-950">Scan Station QR Code</h2>
             </div>
             <p className="mt-1 text-xs text-slate-600">
-              Enter or scan the QR token printed on a SolarConnect host station standee (e.g.{' '}
+              Use live camera, upload a QR screenshot, or enter the station QR code (e.g.{' '}
               <code>SC-EV-IND001</code>).
             </p>
-            <form onSubmit={handleQrLookup} className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4">
+              <QrCameraScanner
+                onDecoded={(token) => {
+                  setQrInput(token);
+                  void lookupQrToken(token);
+                }}
+              />
+            </div>
+            <form onSubmit={handleQrLookup} className="mt-3 flex flex-wrap gap-2">
               <Input
                 type="text"
                 required

@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '../contexts/AuthContext';
 import { EVChargingPage } from '../pages/EVChargingPage';
+import { extractQrTokenFromScan } from '../utils/evPaymentAccount';
 
 describe('EVChargingPage', () => {
   it('renders EV charger marketplace, filters by connector, and opens booking modal', () => {
@@ -64,5 +65,48 @@ describe('EVChargingPage', () => {
       expect(screen.getByText(/SOLR0005601/i)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Proceed to Payment Gateway/i })).toBeInTheDocument();
     });
+  });
+
+  it('mounts video stream properly when starting live camera scanner and parses UPI QR URIs', async () => {
+    expect(
+      extractQrTokenFromScan('upi://pay?pa=meera@solarconnect.upi&tn=SC-EV-IND001&am=194.00'),
+    ).toBe('SC-EV-IND001');
+
+    const stopTrack = vi.fn();
+    const mockStream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream;
+    const getUserMedia = vi.fn().mockResolvedValue(mockStream);
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia },
+      configurable: true,
+    });
+    HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
+
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <MemoryRouter>
+            <EVChargingPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Scan \/ Enter QR/i }));
+    expect(screen.getByText(/Scan QR Image/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Use Camera Scanner/i }));
+    await waitFor(() => {
+      expect(getUserMedia).toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: /Stop Camera/i })).toBeInTheDocument();
+    });
+
+    const videoEl = document.querySelector('video') as HTMLVideoElement;
+    expect(videoEl).toBeTruthy();
+    expect(videoEl.srcObject).toBe(mockStream);
+
+    fireEvent.click(screen.getByRole('button', { name: /Stop Camera/i }));
+    expect(stopTrack).toHaveBeenCalled();
   });
 });

@@ -6,7 +6,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   Building2,
-  Camera,
   CheckCircle2,
   Copy,
   CreditCard,
@@ -28,10 +27,11 @@ import {
 } from 'lucide-react';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Footer } from '../components/layout/Footer';
+import { QrCameraScanner } from '../components/ev/QrCameraScanner';
 import { Badge, Button, Card, Input, Select, StatCard } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
 import { evApi, FALLBACK_CHARGERS } from '../services/evApi';
-import { buildHostPaymentAccount } from '../utils/evPaymentAccount';
+import { buildHostPaymentAccount, extractQrTokenFromScan } from '../utils/evPaymentAccount';
 import type {
   ChargerBooking,
   ConnectorType,
@@ -63,8 +63,6 @@ export const EVChargingPage: React.FC = () => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
-  const qrVideoRef = useRef<HTMLVideoElement | null>(null);
-  const qrStreamRef = useRef<MediaStream | null>(null);
 
   const [chargers, setChargers] = useState<EVCharger[]>(FALLBACK_CHARGERS);
   const [myBookings, setMyBookings] = useState<ChargerBooking[]>([]);
@@ -83,8 +81,6 @@ export const EVChargingPage: React.FC = () => {
   const [qrMatchedCharger, setQrMatchedCharger] = useState<EVCharger | null>(null);
   const [qrEnergyKwh, setQrEnergyKwh] = useState(12);
   const [qrHours, setQrHours] = useState(2);
-  const [qrCameraActive, setQrCameraActive] = useState(false);
-  const [qrCameraStatus, setQrCameraStatus] = useState<string | null>(null);
   const [qrCopiedAccount, setQrCopiedAccount] = useState(false);
   const [qrProceeding, setQrProceeding] = useState(false);
 
@@ -302,24 +298,8 @@ export const EVChargingPage: React.FC = () => {
     }
   };
 
-  const stopQrCamera = () => {
-    if (qrStreamRef.current) {
-      qrStreamRef.current.getTracks().forEach((track) => track.stop());
-      qrStreamRef.current = null;
-    }
-    setQrCameraActive(false);
-  };
-
-  useEffect(() => {
-    if (!qrModalOpen) {
-      stopQrCamera();
-      setQrCameraStatus(null);
-    }
-    return () => stopQrCamera();
-  }, [qrModalOpen]);
-
   const lookupQrToken = async (rawToken: string): Promise<EVCharger | null> => {
-    const cleaned = rawToken.trim();
+    const cleaned = extractQrTokenFromScan(rawToken);
     if (!cleaned) return null;
     try {
       const found = await evApi.lookupQr(cleaned);
@@ -338,76 +318,12 @@ export const EVChargingPage: React.FC = () => {
 
   const openQrScannerWithToken = async (token?: string) => {
     setQrCopiedAccount(false);
-    setQrCameraStatus(null);
     setQrModalOpen(true);
     if (token) {
       setQrInput(token);
       await lookupQrToken(token);
     } else {
       setQrMatchedCharger(null);
-    }
-  };
-
-  const handleToggleQrCamera = async () => {
-    if (qrCameraActive) {
-      stopQrCamera();
-      return;
-    }
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setQrCameraStatus(
-        'Live camera unavailable in this browser. Pick a station QR chip or enter a QR token below.',
-      );
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-      });
-      qrStreamRef.current = stream;
-      setQrCameraActive(true);
-      setQrCameraStatus('Point camera at charger QR code standee...');
-      if (qrVideoRef.current) {
-        qrVideoRef.current.srcObject = stream;
-      }
-
-      const Detector = (
-        window as unknown as {
-          BarcodeDetector?: new (opts: { formats: string[] }) => {
-            detect: (el: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
-          };
-        }
-      ).BarcodeDetector;
-      if (Detector) {
-        const detector = new Detector({ formats: ['qr_code'] });
-        const scanTick = async () => {
-          if (!qrStreamRef.current || !qrVideoRef.current) return;
-          try {
-            const codes = await detector.detect(qrVideoRef.current);
-            const rawValue = codes[0]?.rawValue?.trim();
-            if (rawValue) {
-              setQrInput(rawValue);
-              stopQrCamera();
-              await lookupQrToken(rawValue);
-              return;
-            }
-          } catch {
-            // Continue scanning next frame
-          }
-          if (qrStreamRef.current) {
-            window.setTimeout(() => void scanTick(), 400);
-          }
-        };
-        window.setTimeout(() => void scanTick(), 400);
-      } else {
-        setQrCameraStatus(
-          'Camera active. Auto QR decode requires BarcodeDetector; enter code or click a station chip.',
-        );
-      }
-    } catch {
-      setQrCameraStatus(
-        'Camera permission denied or unavailable. Enter QR token or pick a station chip below.',
-      );
-      stopQrCamera();
     }
   };
 
@@ -1324,28 +1240,17 @@ export const EVChargingPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleQrLookup} className="mt-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Scan or Enter Charger QR Token
-                </label>
-                <button
-                  type="button"
-                  onClick={() => void handleToggleQrCamera()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-forest-900 transition hover:bg-forest-50"
-                >
-                  <Camera className="h-3.5 w-3.5 text-[#FFC857]" />
-                  {qrCameraActive ? 'Stop Camera' : 'Use Camera Scanner'}
-                </button>
-              </div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Scan via Live Camera, Upload QR Image, or Enter Token
+              </label>
 
-              {qrCameraActive && (
-                <div className="overflow-hidden rounded-xl border border-[#FFC857]/40 bg-black">
-                  <video ref={qrVideoRef} autoPlay playsInline muted className="h-44 w-full object-cover" />
-                </div>
-              )}
-              {qrCameraStatus && (
-                <p className="text-[11px] text-slate-500">{qrCameraStatus}</p>
-              )}
+              <QrCameraScanner
+                onDecoded={(token) => {
+                  setQrInput(token);
+                  setQrCopiedAccount(false);
+                  void lookupQrToken(token);
+                }}
+              />
 
               <div className="flex gap-2">
                 <Input
