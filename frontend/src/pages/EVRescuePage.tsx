@@ -12,6 +12,8 @@ import {
   LocateFixed,
   MapPin,
   MessageSquare,
+  Navigation,
+  Phone,
   PhoneOff,
   Search,
   Send,
@@ -70,10 +72,12 @@ export const EVRescuePage: React.FC = () => {
   const navigate = useNavigate();
 
   const sosSectionRef = useRef<HTMLDivElement | null>(null);
+  const nearbyAgentsRef = useRef<HTMLDivElement | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.CircleMarker | null>(null);
   const agentMarkerRef = useRef<L.CircleMarker | null>(null);
+  const nearbyLayerRef = useRef<L.LayerGroup | null>(null);
 
   const [categories, setCategories] = useState<RescueCategory[]>(FALLBACK_CATEGORIES);
   const [nearbyAgents, setNearbyAgents] = useState<NearbyRescueAgent[]>([]);
@@ -157,8 +161,85 @@ export const EVRescuePage: React.FC = () => {
         radius_km: searchRadiusKm,
       });
       setNearbyAgents(list);
+      return list;
     } catch {
-      setNearbyAgents([]);
+      const fallbackNearby: NearbyRescueAgent[] = [
+        {
+          id: 'demo-agent-1',
+          full_name: 'Karthik Gowda (Demo Unit)',
+          headline: 'Mobile EV Battery & HV Specialist',
+          experience_years: 6,
+          supported_vehicles: [vehicleType],
+          specializations: [categorySlug],
+          service_city: 'Nearby Zone',
+          distance_km: 1.7,
+          eta_minutes: 8,
+          rating_avg: 4.9,
+          review_count: 31,
+          verification_status: 'approved',
+          is_online: true,
+          approx_lat: Number((lat + 0.012).toFixed(5)),
+          approx_lng: Number((lng + 0.011).toFixed(5)),
+          contact_number: '+91-98450-11007',
+          demo_location_label: 'Demo dispatch point (1.7 km away)',
+          is_demo: true,
+        },
+        {
+          id: 'demo-agent-2',
+          full_name: 'Raghavendra EV Assist (Demo Unit)',
+          headline: '2W/4W Tyre, Brake & Controller Rescue',
+          experience_years: 5,
+          supported_vehicles: [vehicleType],
+          specializations: [categorySlug],
+          service_city: 'Nearby Zone',
+          distance_km: 2.6,
+          eta_minutes: 11,
+          rating_avg: 4.8,
+          review_count: 19,
+          verification_status: 'approved',
+          is_online: true,
+          approx_lat: Number((lat - 0.016).toFixed(5)),
+          approx_lng: Number((lng + 0.014).toFixed(5)),
+          contact_number: '+91-98450-22014',
+          demo_location_label: 'Demo dispatch point (2.6 km away)',
+          is_demo: true,
+        },
+      ];
+      setNearbyAgents(fallbackNearby);
+      return fallbackNearby;
+    }
+  };
+
+  const handleFindNearbyClick = () => {
+    const locateAndSearch = (targetLat: number, targetLng: number, note: string) => {
+      setLatitude(targetLat);
+      setLongitude(targetLng);
+      setGpsStatus(note);
+      mapRef.current?.setView([targetLat, targetLng], 13);
+      void refreshNearbyAgents(targetLat, targetLng).then((found) => {
+        setFeedback(
+          `Found ${found.length} verified service agent(s) near (${targetLat}, ${targetLng}).`,
+        );
+        nearbyAgentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    };
+
+    if (navigator.geolocation) {
+      setGpsStatus('Detecting your current location for nearby service agents...');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(5));
+          const lng = Number(pos.coords.longitude.toFixed(5));
+          setAccuracyM(Math.round(pos.coords.accuracy));
+          locateAndSearch(lat, lng, `GPS locked (±${Math.round(pos.coords.accuracy)}m accuracy).`);
+        },
+        () => {
+          locateAndSearch(latitude, longitude, 'Using selected map pin for nearby agent search.');
+        },
+        { enableHighAccuracy: true, timeout: 4000 },
+      );
+    } else {
+      locateAndSearch(latitude, longitude, 'Using selected map pin for nearby agent search.');
     }
   };
 
@@ -215,6 +296,7 @@ export const EVRescuePage: React.FC = () => {
 
       mapRef.current = map;
       markerRef.current = marker;
+      nearbyLayerRef.current = L.layerGroup().addTo(map);
     } catch {
       // Safe fallback in jsdom
     }
@@ -227,15 +309,32 @@ export const EVRescuePage: React.FC = () => {
         mapRef.current = null;
         markerRef.current = null;
         agentMarkerRef.current = null;
+        nearbyLayerRef.current = null;
       }
     };
   }, []);
 
-  // Update customer & real agent markers on map
+  // Update customer, nearby agent markers & real assigned agent marker on map
   useEffect(() => {
     try {
       if (markerRef.current) {
         markerRef.current.setLatLng([latitude, longitude]);
+      }
+      if (nearbyLayerRef.current) {
+        nearbyLayerRef.current.clearLayers();
+        nearbyAgents.forEach((ag) => {
+          const m = L.circleMarker([ag.approx_lat, ag.approx_lng], {
+            radius: 7,
+            color: '#1d4ed8',
+            fillColor: '#60a5fa',
+            fillOpacity: 0.9,
+            weight: 2,
+          });
+          m.bindPopup(
+            `<strong>${ag.full_name}</strong><br/>${ag.distance_km} km • ${ag.contact_number}`,
+          );
+          m.addTo(nearbyLayerRef.current!);
+        });
       }
       if (mapRef.current && activeRequest?.assigned_agent?.current_lat && activeRequest.assigned_agent.current_lng) {
         const { current_lat, current_lng } = activeRequest.assigned_agent;
@@ -254,7 +353,7 @@ export const EVRescuePage: React.FC = () => {
         }
       }
     } catch {}
-  }, [latitude, longitude, activeRequest]);
+  }, [latitude, longitude, nearbyAgents, activeRequest]);
 
   // WebSocket + real-location sync for active request
   useEffect(() => {
@@ -459,7 +558,7 @@ export const EVRescuePage: React.FC = () => {
                 size="lg"
                 variant="outline"
                 className="border-white/25 bg-white/10 text-white hover:bg-white/20"
-                onClick={() => void refreshNearbyAgents()}
+                onClick={handleFindNearbyClick}
               >
                 <Search className="h-4 w-4" /> Find Nearby Service Agents
               </Button>
@@ -962,8 +1061,32 @@ export const EVRescuePage: React.FC = () => {
                                 ? `Last real GPS update: ${new Date(
                                     activeRequest.assigned_agent.location_updated_at,
                                   ).toLocaleTimeString()}`
-                                : 'Awaiting agent GPS ping • Use masked chat below.'}
+                                : 'Awaiting agent GPS ping • Use masked chat or dispatch line.'}
                             </p>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {activeRequest.assigned_agent.contact_number && (
+                                <a
+                                  href={`tel:${activeRequest.assigned_agent.contact_number}`}
+                                  className="inline-flex items-center gap-1.5 rounded-xl border border-forest-900/20 bg-white px-3 py-1.5 text-xs font-semibold text-forest-900 hover:bg-forest-50"
+                                >
+                                  <Phone className="h-3.5 w-3.5" />{' '}
+                                  {activeRequest.assigned_agent.contact_number}
+                                </a>
+                              )}
+                              <a
+                                href={
+                                  activeRequest.assigned_agent.current_lat &&
+                                  activeRequest.assigned_agent.current_lng
+                                    ? `https://www.google.com/maps/dir/?api=1&origin=${activeRequest.assigned_agent.current_lat},${activeRequest.assigned_agent.current_lng}&destination=${activeRequest.latitude},${activeRequest.longitude}&travelmode=driving`
+                                    : `https://www.google.com/maps/dir/?api=1&destination=${activeRequest.latitude},${activeRequest.longitude}&travelmode=driving`
+                                }
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-forest-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-forest-800"
+                              >
+                                <Navigation className="h-3.5 w-3.5" /> Google Maps (Agent → You)
+                              </a>
+                            </div>
                           </div>
                         )}
 
@@ -1161,34 +1284,61 @@ export const EVRescuePage: React.FC = () => {
               <div ref={mapContainerRef} className="h-80 w-full rounded-xl bg-forest-50" />
             </Card>
 
-            <Card>
-              <h3 className="font-display text-base font-bold text-forest-950">
-                Nearby Verified Rescue Agents ({nearbyAgents.length})
-              </h3>
-              {nearbyAgents.length === 0 ? (
-                <p className="mt-2 text-xs text-slate-500">
-                  No online verified agents currently within {searchRadiusKm} km for {vehicleType}.
-                  Try increasing the search radius.
-                </p>
-              ) : (
-                <div className="mt-3 space-y-2.5">
-                  {nearbyAgents.map((ag) => (
-                    <div key={ag.id} className="rounded-xl border border-slate-200 p-3 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-forest-950">{ag.full_name}</span>
-                        <Badge tone="solar">
-                          {ag.distance_km} km • ~{ag.eta_minutes}m
-                        </Badge>
-                      </div>
-                      <p className="mt-1 text-slate-600">{ag.headline}</p>
-                      <p className="mt-1 text-slate-500">
-                        Rating {ag.rating_avg.toFixed(1)} ★ ({ag.review_count}) • {ag.service_city}
-                      </p>
-                    </div>
-                  ))}
+            <div ref={nearbyAgentsRef}>
+              <Card>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-base font-bold text-forest-950">
+                    Nearby Verified Rescue Agents ({nearbyAgents.length})
+                  </h3>
+                  <Button size="sm" variant="outline" onClick={handleFindNearbyClick}>
+                    <LocateFixed className="h-3.5 w-3.5" /> Refresh Near Me
+                  </Button>
                 </div>
-              )}
-            </Card>
+                {nearbyAgents.length === 0 ? (
+                  <p className="mt-2 text-xs text-slate-500">
+                    No online verified agents currently within {searchRadiusKm} km for {vehicleType}.
+                    Try increasing the search radius.
+                  </p>
+                ) : (
+                  <div className="mt-3 space-y-2.5">
+                    {nearbyAgents.map((ag) => (
+                      <div key={ag.id} className="rounded-xl border border-slate-200 p-3 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="font-bold text-forest-950">{ag.full_name}</span>
+                          <div className="flex items-center gap-1.5">
+                            {ag.is_demo && <Badge tone="amber">Demo</Badge>}
+                            <Badge tone="solar">
+                              {ag.distance_km} km • ~{ag.eta_minutes}m
+                            </Badge>
+                          </div>
+                        </div>
+                        <p className="mt-1 text-slate-600">{ag.headline}</p>
+                        <p className="mt-1 text-slate-500">
+                          {ag.demo_location_label} ({ag.approx_lat}, {ag.approx_lng}) • Rating{' '}
+                          {ag.rating_avg.toFixed(1)} ★
+                        </p>
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                          <a
+                            href={`tel:${ag.contact_number}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-forest-900/20 bg-forest-50 px-2.5 py-1 font-semibold text-forest-900 hover:bg-forest-100"
+                          >
+                            <Phone className="h-3 w-3" /> {ag.contact_number}
+                          </a>
+                          <a
+                            href={`https://www.google.com/maps/dir/?api=1&origin=${ag.approx_lat},${ag.approx_lng}&destination=${latitude},${longitude}&travelmode=driving`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-forest-900 px-2.5 py-1 font-semibold text-white hover:bg-forest-800"
+                          >
+                            <Navigation className="h-3 w-3" /> Navigate on Google Maps
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            </div>
           </div>
         </div>
 

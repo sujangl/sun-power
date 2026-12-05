@@ -51,6 +51,9 @@ class NearbyAgentSummary(BaseModel):
     is_online: bool
     approx_lat: float
     approx_lng: float
+    contact_number: str
+    demo_location_label: str
+    is_demo: bool = False
 
 
 class RescueCategoryResponse(BaseModel):

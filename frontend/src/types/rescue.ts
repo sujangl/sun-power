@@ -36,6 +36,9 @@ export interface NearbyRescueAgent {
   is_online: boolean;
   approx_lat: number;
   approx_lng: number;
+  contact_number: string;
+  demo_location_label: string;
+  is_demo?: boolean;
 }
 
 export interface RescueQuote {
@@ -103,6 +106,7 @@ export interface RescueRequest {
     location_updated_at: string | null;
     distance_km: number | null;
     eta_minutes: number | null;
+    contact_number?: string;
   } | null;
   expires_at: string;
   created_at: string;

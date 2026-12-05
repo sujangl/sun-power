@@ -437,7 +437,21 @@ export const RescueAgentDashboardPage: React.FC = () => {
                     {activeJob.address} • Status: {activeJob.status}
                   </p>
                 </div>
-                <Button onClick={() => setTab('active')}>Open Active Job Workspace →</Button>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={
+                      profile.current_lat && profile.current_lng
+                        ? `https://www.google.com/maps/dir/?api=1&origin=${profile.current_lat},${profile.current_lng}&destination=${activeJob.latitude},${activeJob.longitude}&travelmode=driving`
+                        : `https://www.google.com/maps/dir/?api=1&destination=${activeJob.latitude},${activeJob.longitude}&travelmode=driving`
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-forest-900/20 bg-white px-3 py-2 text-xs font-semibold text-forest-900 hover:bg-forest-50"
+                  >
+                    <Navigation className="h-3.5 w-3.5" /> Navigate on Google Maps
+                  </a>
+                  <Button onClick={() => setTab('active')}>Open Active Job Workspace →</Button>
+                </div>
               </div>
             </Card>
           )}
@@ -547,12 +561,16 @@ export const RescueAgentDashboardPage: React.FC = () => {
                       <p className="mt-1 text-xs text-slate-500">{activeJob.description}</p>
                     </div>
                     <a
-                      href={`https://www.google.com/maps/dir/?api=1&destination=${activeJob.latitude},${activeJob.longitude}`}
+                      href={
+                        profile.current_lat && profile.current_lng
+                          ? `https://www.google.com/maps/dir/?api=1&origin=${profile.current_lat},${profile.current_lng}&destination=${activeJob.latitude},${activeJob.longitude}&travelmode=driving`
+                          : `https://www.google.com/maps/dir/?api=1&destination=${activeJob.latitude},${activeJob.longitude}&travelmode=driving`
+                      }
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-forest-900 px-3 py-2 text-xs font-semibold text-white"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-forest-900 px-3 py-2 text-xs font-semibold text-white hover:bg-forest-800"
                     >
-                      <Navigation className="h-3.5 w-3.5" /> Navigate
+                      <Navigation className="h-3.5 w-3.5" /> Navigate on Google Maps
                     </a>
                   </div>
 

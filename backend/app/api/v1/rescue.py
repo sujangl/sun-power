@@ -128,6 +128,7 @@ def _serialize_request(
                 ),
                 "distance_km": dist,
                 "eta_minutes": estimate_eta_minutes(dist) if dist is not None else None,
+                "contact_number": (ag.user.phone if (ag.user and ag.user.phone) else "+91-80-4920-1100"),
             }
 
     quotes = db.scalars(
@@ -257,6 +258,8 @@ def discover_nearby_agents(
         )
         if not ok:
             continue
+        ag_lat = round(ag.current_lat or lat, 4)
+        ag_lng = round(ag.current_lng or lng, 4)
         matched.append(
             NearbyAgentSummary(
                 id=ag.id,
@@ -272,10 +275,50 @@ def discover_nearby_agents(
                 review_count=ag.review_count,
                 verification_status=ag.verification_status,
                 is_online=ag.is_online,
-                approx_lat=round(ag.current_lat or lat, 3),
-                approx_lng=round(ag.current_lng or lng, 3),
+                approx_lat=ag_lat,
+                approx_lng=ag_lng,
+                contact_number=(ag.user.phone if (ag.user and ag.user.phone) else "+91-80-4920-1100"),
+                demo_location_label=f"{dist} km from your pin ({ag.service_city})",
+                is_demo=False,
             )
         )
+
+    # In development/demo mode, provide relative demo technicians around any customer GPS pin
+    # so users testing from any city/location see nearby coordinates and contact numbers.
+    if not matched and get_settings().environment == "development":
+        demo_offsets = [
+            ("demo-agent-1", "Karthik Gowda (Demo Unit)", "Mobile EV Battery & HV Specialist", 6, 0.012, 0.011, "+91-98450-11007", 4.9, 31),
+            ("demo-agent-2", "Raghavendra EV Assist (Demo Unit)", "2W/4W Tyre, Brake & Controller Rescue", 5, -0.016, 0.014, "+91-98450-22014", 4.8, 19),
+            ("demo-agent-3", "Priya Mobile EV Van (Demo Unit)", "Portable DC Fast Top-Up & Flatbed Triage", 7, 0.008, -0.021, "+91-98450-33021", 4.7, 22),
+        ]
+        for did, name, headline, exp, dlat, dlng, phone, rating, revs in demo_offsets:
+            d_lat = round(max(-89.9, min(89.9, lat + dlat)), 5)
+            d_lng = round(max(-179.9, min(179.9, lng + dlng)), 5)
+            dist = haversine_km(lat, lng, d_lat, d_lng)
+            if dist <= radius_km:
+                matched.append(
+                    NearbyAgentSummary(
+                        id=did,
+                        full_name=name,
+                        headline=headline,
+                        experience_years=exp,
+                        supported_vehicles=[vehicle_type or "Electric Scooter", "Electric Bike", "Electric Car"],
+                        specializations=[category_slug or "battery-assistance"],
+                        service_city="Nearby Zone",
+                        distance_km=dist,
+                        eta_minutes=estimate_eta_minutes(dist),
+                        rating_avg=rating,
+                        review_count=revs,
+                        verification_status="approved",
+                        is_online=True,
+                        approx_lat=d_lat,
+                        approx_lng=d_lng,
+                        contact_number=phone,
+                        demo_location_label=f"Demo dispatch point ({dist} km away)",
+                        is_demo=True,
+                    )
+                )
+
     matched.sort(key=lambda item: item.distance_km)
     return matched
 

@@ -70,6 +70,13 @@ def test_rescue_end_to_end_dispatch_race_tracking_quotes_payment_and_dispute(
     cats = client.get("/api/v1/rescue/categories").json()
     assert len(cats) == 7
 
+    # Nearby discovery from any arbitrary customer coordinates returns relative demo agents with phone numbers
+    remote_nearby = client.get("/api/v1/rescue/agents/nearby?lat=19.076&lng=72.8777&radius_km=15")
+    assert remote_nearby.status_code == 200
+    assert len(remote_nearby.json()) >= 1
+    assert remote_nearby.json()[0]["contact_number"].startswith("+91")
+    assert remote_nearby.json()[0]["is_demo"] is True
+
     # Location consent required
     no_consent = client.post(
         "/api/v1/rescue/requests",
