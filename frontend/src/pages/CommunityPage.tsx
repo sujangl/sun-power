@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, Lock, Users } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Footer } from '../components/layout/Footer';
 import { Badge, Button, Card } from '../components/ui/Primitives';
@@ -63,58 +64,73 @@ export const CommunityPage: React.FC = () => {
     <div className="min-h-screen bg-canvas">
       <PublicNavbar />
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        <Badge tone="solar">
-          <Users className="h-3.5 w-3.5" /> Neighbourhood Bulk Solar
-        </Badge>
-        <h1 className="mt-3 font-display text-3xl font-extrabold text-forest-950">
-          Neighbourhood Bulk Solar Collectives
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-slate-600">
-          Pool rooftop solar demand with nearby homeowners to unlock bulk EPC vendor discounts
-          while keeping individual home addresses completely private.
-        </p>
+        <div className="border-b border-slate-200/80 pb-6">
+          <Badge tone="solar">
+            <Users className="h-3.5 w-3.5" /> Neighbourhood Bulk Solar
+          </Badge>
+          <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-forest-950">
+            Neighbourhood Bulk Solar Collectives
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-slate-600">
+            Pool rooftop solar demand with nearby homeowners to unlock bulk EPC vendor discounts
+            while keeping individual home addresses completely private.
+          </p>
+        </div>
 
         {feedback && (
-          <div className="mt-4 flex items-center gap-2 rounded-xl bg-forest-50 px-4 py-3 text-sm font-medium text-forest-900">
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-forest-900/15 bg-forest-50 px-4 py-3 text-sm font-medium text-forest-900">
             <CheckCircle2 className="h-4 w-4 text-forest-700" /> {feedback}
           </div>
         )}
 
         <div className="mt-8 grid gap-6 md:grid-cols-2">
-          {collectives.map((c) => (
-            <Card key={c.id}>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h2 className="font-display text-xl font-bold text-forest-950">{c.name}</h2>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {c.locality}, {c.city}
-                  </p>
+          {collectives.map((c, idx) => (
+            <motion.div
+              key={c.id}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, delay: Math.min(idx * 0.05, 0.25) }}
+            >
+              <Card className="h-full transition-all duration-200 hover:-translate-y-0.5 hover:border-forest-900/25 hover:shadow-md">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-xl font-bold text-forest-950">{c.name}</h2>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {c.locality}, {c.city}
+                    </p>
+                  </div>
+                  <Badge tone="solar">
+                    <span className="font-mono tabular-metric">
+                      ~{c.estimated_discount_pct}% Bulk Discount
+                    </span>
+                  </Badge>
                 </div>
-                <Badge tone="solar">~{c.estimated_discount_pct}% Bulk Discount</Badge>
-              </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-4 rounded-xl bg-forest-50/70 p-4 text-sm">
-                <div>
-                  <p className="text-xs text-slate-500">Participating Homes</p>
-                  <p className="font-display text-xl font-bold text-forest-950">{c.member_count}</p>
+                <div className="mt-4 grid grid-cols-2 gap-4 rounded-xl bg-forest-50/70 p-4 text-sm">
+                  <div>
+                    <p className="text-xs text-slate-500">Participating Homes</p>
+                    <p className="font-mono text-xl font-bold tabular-metric text-forest-950">
+                      {c.member_count}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Aggregate Demand</p>
+                    <p className="font-mono text-xl font-bold tabular-metric text-forest-950">
+                      {c.aggregate_kw} kW
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs text-slate-500">Aggregate Demand</p>
-                  <p className="font-display text-xl font-bold text-forest-950">
-                    {c.aggregate_kw} kW
-                  </p>
-                </div>
-              </div>
 
-              <div className="mt-4 flex items-center justify-between">
-                <span className="flex items-center gap-1 text-[11px] text-slate-500">
-                  <Lock className="h-3 w-3" /> Home addresses never shared publicly
-                </span>
-                <Button disabled={c.joined} onClick={() => handleJoin(c.id)}>
-                  {c.joined ? 'Joined' : 'Join Collective'}
-                </Button>
-              </div>
-            </Card>
+                <div className="mt-4 flex items-center justify-between">
+                  <span className="flex items-center gap-1 text-[11px] text-slate-500">
+                    <Lock className="h-3 w-3" /> Home addresses never shared publicly
+                  </span>
+                  <Button disabled={c.joined} onClick={() => handleJoin(c.id)}>
+                    {c.joined ? 'Joined' : 'Join Collective'}
+                  </Button>
+                </div>
+              </Card>
+            </motion.div>
           ))}
         </div>
       </div>

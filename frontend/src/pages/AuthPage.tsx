@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { KeyRound, ShieldCheck, Sparkles, SunMedium, UserPlus } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import { ApiError } from '../services/apiClient';
 import type { User, UserRole } from '../types';
 import { resolveDefaultDashboardPath } from '../config/dashboardNav';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
-import { Badge, Button, Card } from '../components/ui/Primitives';
+import { Badge, Button, Card, Input, Select } from '../components/ui/Primitives';
 
 const DEMO_USERS: Array<{
   label: string;
@@ -137,15 +138,20 @@ export const AuthPage: React.FC = () => {
     <div className="min-h-screen bg-canvas">
       <PublicNavbar />
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25 }}
+          className="lg:col-span-7"
+        >
           <Card className="p-7">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-forest-900 text-solar-400">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-forest-900 text-solar-400 shadow-sm">
                   <SunMedium className="h-5 w-5" />
                 </div>
                 <div>
-                  <h1 className="font-display text-2xl font-extrabold text-forest-950">
+                  <h1 className="font-display text-2xl font-extrabold tracking-tight text-forest-950">
                     {mode === 'login' ? 'Sign in to SolarConnect' : 'Create your SolarConnect account'}
                   </h1>
                   <p className="text-xs text-slate-500">
@@ -162,8 +168,8 @@ export const AuthPage: React.FC = () => {
                   setMode('login');
                   setError(null);
                 }}
-                className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition-colors ${
-                  mode === 'login' ? 'bg-white text-forest-950 shadow-sm' : 'text-slate-600'
+                className={`relative flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition-colors ${
+                  mode === 'login' ? 'bg-white text-forest-950 shadow-sm' : 'text-slate-600 hover:text-forest-950'
                 }`}
               >
                 <KeyRound className="h-4 w-4" /> Sign in
@@ -174,8 +180,8 @@ export const AuthPage: React.FC = () => {
                   setMode('register');
                   setError(null);
                 }}
-                className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition-colors ${
-                  mode === 'register' ? 'bg-white text-forest-950 shadow-sm' : 'text-slate-600'
+                className={`relative flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition-colors ${
+                  mode === 'register' ? 'bg-white text-forest-950 shadow-sm' : 'text-slate-600 hover:text-forest-950'
                 }`}
               >
                 <UserPlus className="h-4 w-4" /> Register
@@ -193,25 +199,25 @@ export const AuthPage: React.FC = () => {
                 <>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">Full Name</label>
-                    <input
+                    <Input
                       type="text"
                       required
                       minLength={2}
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="e.g., Ananya Rao"
-                      className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-forest-700 focus:outline-none"
+                      className="mt-1.5"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">Account Role</label>
-                    <select
+                    <Select
                       value={primaryRole}
                       onChange={(e) =>
                         setPrimaryRole(e.target.value as Exclude<UserRole, 'admin'>)
                       }
-                      className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-forest-700 focus:outline-none"
+                      className="mt-1.5"
                     >
                       <option value="customer">Homeowner / EV Driver</option>
                       <option value="ev_owner">EV Owner</option>
@@ -219,33 +225,33 @@ export const AuthPage: React.FC = () => {
                       <option value="rescue_agent">EV Rescue Service Agent</option>
                       <option value="expert">Solar Energy Consultant</option>
                       <option value="vendor">Solar Installation Vendor</option>
-                    </select>
+                    </Select>
                   </div>
                 </>
               )}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700">Email Address</label>
-                <input
+                <Input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-forest-700 focus:outline-none"
+                  className="mt-1.5"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700">Password</label>
-                <input
+                <Input
                   type="password"
                   required
                   minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 8 characters"
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-forest-700 focus:outline-none"
+                  className="mt-1.5"
                 />
               </div>
 
@@ -253,32 +259,32 @@ export const AuthPage: React.FC = () => {
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">Phone</label>
-                    <input
+                    <Input
                       type="text"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+91 98..."
-                      className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-forest-700 focus:outline-none"
+                      className="mt-1.5 font-mono"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">City</label>
-                    <input
+                    <Input
                       type="text"
                       required
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-forest-700 focus:outline-none"
+                      className="mt-1.5"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">State</label>
-                    <input
+                    <Input
                       type="text"
                       required
                       value={stateName}
                       onChange={(e) => setStateName(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-forest-700 focus:outline-none"
+                      className="mt-1.5"
                     />
                   </div>
                 </div>
@@ -293,10 +299,15 @@ export const AuthPage: React.FC = () => {
               </Button>
             </form>
           </Card>
-        </div>
+        </motion.div>
 
         {/* Instant Demo Accounts Panel */}
-        <div className="lg:col-span-5">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, delay: 0.06 }}
+          className="lg:col-span-5"
+        >
           <Card className="bg-forest-950 p-6 text-white">
             <div className="flex items-center gap-2 text-solar-400">
               <Sparkles className="h-4 w-4" />
@@ -314,7 +325,7 @@ export const AuthPage: React.FC = () => {
                   type="button"
                   disabled={submitting}
                   onClick={() => handleDemoLogin(demo.email, demo.password)}
-                  className="w-full rounded-xl border border-white/10 bg-white/5 p-3.5 text-left transition-colors hover:border-solar-400/50 hover:bg-white/10"
+                  className="w-full rounded-xl border border-white/10 bg-white/5 p-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-solar-400/50 hover:bg-white/10 active:scale-[0.99]"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-bold text-white">{demo.label}</span>
@@ -330,7 +341,7 @@ export const AuthPage: React.FC = () => {
               JWT access tokens + rotating refresh tokens are verified server-side.
             </div>
           </Card>
-        </div>
+        </motion.div>
       </div>
     </div>
   );
