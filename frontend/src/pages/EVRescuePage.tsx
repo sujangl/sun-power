@@ -29,6 +29,12 @@ import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Footer } from '../components/layout/Footer';
 import { Badge, Button, Card, Input, Select } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
+import { useLiveLocation } from '../hooks/useLiveLocation';
+import {
+  buildGoogleMapsDirectionsUrl,
+  estimateDriveMinutes,
+  haversineKm,
+} from '../utils/location';
 import {
   createRescueWebSocket,
   FALLBACK_CATEGORIES,
@@ -232,6 +238,7 @@ export const EVRescuePage: React.FC = () => {
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.CircleMarker | null>(null);
   const agentMarkerRef = useRef<L.CircleMarker | null>(null);
+  const routeLineRef = useRef<L.Polyline | null>(null);
   const nearbyLayerRef = useRef<L.LayerGroup | null>(null);
 
   const [categories, setCategories] = useState<RescueCategory[]>(FALLBACK_CATEGORIES);
@@ -277,6 +284,24 @@ export const EVRescuePage: React.FC = () => {
   const [reviewComment, setReviewComment] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const {
+    isTracking: liveRescueGpsActive,
+    startTracking: startRescueLiveGps,
+    stopTracking: stopRescueLiveGps,
+  } = useLiveLocation({
+    onUpdate: (next) => {
+      setLatitude(next.lat);
+      setLongitude(next.lng);
+      setAccuracyM(next.accuracyM ?? undefined);
+      setGpsStatus(
+        `Live GPS tracking active${next.accuracyM ? ` (±${next.accuracyM}m)` : ''} • ${new Date(
+          next.updatedAt,
+        ).toLocaleTimeString()}`,
+      );
+      mapRef.current?.setView([next.lat, next.lng], 14, { animate: true });
+    },
+  });
 
   const selectedCategory = useMemo(
     () => categories.find((c) => c.slug === categorySlug) ?? categories[0],
@@ -432,6 +457,7 @@ export const EVRescuePage: React.FC = () => {
         mapRef.current = null;
         markerRef.current = null;
         agentMarkerRef.current = null;
+        routeLineRef.current = null;
         nearbyLayerRef.current = null;
       }
     };
@@ -474,6 +500,23 @@ export const EVRescuePage: React.FC = () => {
         } else {
           agentMarkerRef.current.setLatLng([current_lat, current_lng]);
         }
+
+        const routePts: L.LatLngExpression[] = [
+          [current_lat, current_lng],
+          [latitude, longitude],
+        ];
+        if (!routeLineRef.current) {
+          routeLineRef.current = L.polyline(routePts, {
+            color: '#FFC857',
+            weight: 3,
+            dashArray: '6 6',
+          }).addTo(mapRef.current);
+        } else {
+          routeLineRef.current.setLatLngs(routePts);
+        }
+      } else if (routeLineRef.current && mapRef.current) {
+        mapRef.current.removeLayer(routeLineRef.current);
+        routeLineRef.current = null;
       }
     } catch {}
   }, [latitude, longitude, nearbyAgents, activeRequest]);
@@ -1212,16 +1255,28 @@ export const EVRescuePage: React.FC = () => {
                                   {activeRequest.assigned_agent.headline}
                                 </p>
                               </div>
-                              {activeRequest.assigned_agent.eta_minutes !== null && (
-                                <div className="text-right">
-                                  <p className="font-display text-lg font-extrabold text-forest-950">
-                                    ~{activeRequest.assigned_agent.eta_minutes} min
-                                  </p>
-                                  <p className="text-xs text-slate-500">
-                                    {activeRequest.assigned_agent.distance_km} km away
-                                  </p>
-                                </div>
-                              )}
+                              {(() => {
+                                const ag = activeRequest.assigned_agent!;
+                                const liveDist =
+                                  ag.current_lat && ag.current_lng
+                                    ? haversineKm(ag.current_lat, ag.current_lng, latitude, longitude)
+                                    : ag.distance_km;
+                                const liveEta =
+                                  liveDist !== null && liveDist !== undefined
+                                    ? estimateDriveMinutes(liveDist)
+                                    : ag.eta_minutes;
+                                if (liveEta === null || liveEta === undefined) return null;
+                                return (
+                                  <div className="text-right">
+                                    <p className="font-mono text-lg font-extrabold tabular-metric text-forest-950">
+                                      ~{liveEta} min
+                                    </p>
+                                    <p className="font-mono text-xs tabular-metric text-slate-500">
+                                      {liveDist} km live away
+                                    </p>
+                                  </div>
+                                );
+                              })()}
                             </div>
                             <p className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
                               <PhoneOff className="h-3 w-3" />
@@ -1242,12 +1297,17 @@ export const EVRescuePage: React.FC = () => {
                                 </a>
                               )}
                               <a
-                                href={
+                                href={buildGoogleMapsDirectionsUrl(
+                                  activeRequest.latitude,
+                                  activeRequest.longitude,
                                   activeRequest.assigned_agent.current_lat &&
-                                  activeRequest.assigned_agent.current_lng
-                                    ? `https://www.google.com/maps/dir/?api=1&origin=${activeRequest.assigned_agent.current_lat},${activeRequest.assigned_agent.current_lng}&destination=${activeRequest.latitude},${activeRequest.longitude}&travelmode=driving`
-                                    : `https://www.google.com/maps/dir/?api=1&destination=${activeRequest.latitude},${activeRequest.longitude}&travelmode=driving`
-                                }
+                                    activeRequest.assigned_agent.current_lng
+                                    ? {
+                                        lat: activeRequest.assigned_agent.current_lat,
+                                        lng: activeRequest.assigned_agent.current_lng,
+                                      }
+                                    : null,
+                                )}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="inline-flex items-center gap-1.5 rounded-xl bg-forest-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-forest-800"
@@ -1441,13 +1501,29 @@ export const EVRescuePage: React.FC = () => {
           {/* Right Column: Interactive Map & Nearby Agents */}
           <div className="space-y-6 lg:col-span-5">
             <Card className="p-4">
-              <div className="mb-3 flex items-center justify-between text-xs">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="flex items-center gap-1.5 font-semibold text-forest-950">
                   <MapPin className="h-4 w-4 text-forest-700" /> Interactive SOS &amp; Tracking Map
                 </span>
-                <span className="font-mono tabular-metric text-slate-500">
-                  {latitude}, {longitude}
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      liveRescueGpsActive ? stopRescueLiveGps() : startRescueLiveGps()
+                    }
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition ${
+                      liveRescueGpsActive
+                        ? 'border-[#FFC857] bg-[#FFC857]/15 text-[#FFC857]'
+                        : 'border-slate-200 text-forest-900 hover:bg-forest-50'
+                    }`}
+                  >
+                    <LocateFixed className="h-3 w-3" />
+                    {liveRescueGpsActive ? 'Live GPS On' : 'Track My GPS'}
+                  </button>
+                  <span className="font-mono tabular-metric text-slate-500">
+                    {latitude}, {longitude}
+                  </span>
+                </div>
               </div>
               <div ref={mapContainerRef} className="h-80 w-full rounded-xl bg-forest-50" />
             </Card>

@@ -8,6 +8,7 @@ import {
   CreditCard,
   Heart,
   Landmark,
+  LocateFixed,
   MapPin,
   QrCode,
   Receipt,
@@ -32,6 +33,7 @@ import {
 } from '../../components/layout/WorkspaceSharedSections';
 import { ROLE_WORKSPACE_CONFIGS } from '../../config/dashboardNav';
 import { dashboardApi } from '../../services/dashboardApi';
+import { useLiveLocation } from '../../hooks/useLiveLocation';
 import { evApi, FALLBACK_CHARGERS } from '../../services/evApi';
 import {
   BookingPaymentGatewayModal,
@@ -39,6 +41,11 @@ import {
 } from '../../components/ev/BookingPaymentGatewayModal';
 import { QrCameraScanner } from '../../components/ev/QrCameraScanner';
 import { buildHostPaymentAccount, extractQrTokenFromScan } from '../../utils/evPaymentAccount';
+import {
+  buildGoogleMapsDirectionsUrl,
+  estimateDriveMinutes,
+  haversineKm,
+} from '../../utils/location';
 import type { ChargerBooking, EVCharger, PaymentReceipt } from '../../types/ev';
 import type { EVOwnerDashboardData } from '../../types/dashboard';
 import { Badge, Button, Card, Input, Select, StatCard } from '../../components/ui/Primitives';
@@ -67,6 +74,13 @@ export const EVOwnerDashboardPage: React.FC = () => {
   const [qrReceipt, setQrReceipt] = useState<PaymentReceipt | null>(null);
   const [checkoutBooking, setCheckoutBooking] = useState<ChargerBooking | null>(null);
   const [checkoutMode, setCheckoutMode] = useState<CheckoutFlowMode>('gateway');
+
+  const {
+    coords: liveCoords,
+    isTracking: trackingLive,
+    startTracking: startLiveGps,
+    stopTracking: stopLiveGps,
+  } = useLiveLocation();
 
   // EV Profile Form
   const [make, setMake] = useState('');
@@ -277,16 +291,30 @@ export const EVOwnerDashboardPage: React.FC = () => {
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-bold text-forest-950">{currentNav.label}</h2>
-              <Select
-                value={connectorFilter}
-                onChange={(e) => setConnectorFilter(e.target.value)}
-                className="w-44 py-1.5 text-xs"
-              >
-                <option value="">All Connectors</option>
-                <option value="Type 2">Type 2</option>
-                <option value="CCS2">CCS2</option>
-                <option value="Bharat AC-001">Bharat AC-001</option>
-              </Select>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant={trackingLive ? 'secondary' : 'outline'}
+                  onClick={() => (trackingLive ? stopLiveGps() : startLiveGps())}
+                >
+                  <LocateFixed className="h-3.5 w-3.5" />
+                  {trackingLive && liveCoords
+                    ? `Live GPS (${liveCoords.lat}, ${liveCoords.lng})`
+                    : trackingLive
+                      ? 'Stop Live GPS'
+                      : 'Live GPS Distance'}
+                </Button>
+                <Select
+                  value={connectorFilter}
+                  onChange={(e) => setConnectorFilter(e.target.value)}
+                  className="w-44 py-1.5 text-xs"
+                >
+                  <option value="">All Connectors</option>
+                  <option value="Type 2">Type 2</option>
+                  <option value="CCS2">CCS2</option>
+                  <option value="Bharat AC-001">Bharat AC-001</option>
+                </Select>
+              </div>
             </div>
             {list.length === 0 ? (
               <div className="mt-4">
@@ -297,13 +325,22 @@ export const EVOwnerDashboardPage: React.FC = () => {
               </div>
             ) : (
               <div className="mt-4 grid gap-4 md:grid-cols-2">
-                {list.map((c) => (
+                {list.map((c) => {
+                  const distKm = liveCoords
+                    ? haversineKm(liveCoords.lat, liveCoords.lng, c.latitude, c.longitude)
+                    : null;
+                  return (
                   <div key={c.id} className="rounded-xl border border-slate-200 p-4 text-xs">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-bold text-forest-950">{c.title}</p>
                         <p className="text-slate-500">
                           {c.locality}, {c.city} • {c.connector_type} • {c.power_kw} kW
+                          {distKm !== null && (
+                            <span className="ml-1 font-mono font-semibold text-[#FFC857]">
+                              • {distKm} km (~{estimateDriveMinutes(distKm)}m)
+                            </span>
+                          )}
                         </p>
                       </div>
                       <Badge tone={c.is_available ? 'solar' : 'slate'}>
@@ -324,7 +361,8 @@ export const EVOwnerDashboardPage: React.FC = () => {
                       </Button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </Card>
@@ -355,7 +393,7 @@ export const EVOwnerDashboardPage: React.FC = () => {
                     ({c.latitude.toFixed(4)}, {c.longitude.toFixed(4)}) • {c.connector_type}
                   </p>
                   <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${c.latitude},${c.longitude}`}
+                    href={buildGoogleMapsDirectionsUrl(c.latitude, c.longitude, liveCoords)}
                     target="_blank"
                     rel="noreferrer"
                     className="mt-2 inline-block font-semibold text-forest-800 hover:underline"

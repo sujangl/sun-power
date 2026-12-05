@@ -32,25 +32,15 @@ import {
 import { QrCameraScanner } from '../components/ev/QrCameraScanner';
 import { Badge, Button, Card, Input, Select, StatCard } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
+import { useLiveLocation } from '../hooks/useLiveLocation';
 import { evApi, FALLBACK_CHARGERS } from '../services/evApi';
 import { buildHostPaymentAccount, extractQrTokenFromScan } from '../utils/evPaymentAccount';
+import {
+  buildGoogleMapsDirectionsUrl,
+  estimateDriveMinutes,
+  haversineKm,
+} from '../utils/location';
 import type { ChargerBooking, ConnectorType, EVCharger } from '../types/ev';
-
-function buildGoogleMapsDirectionsUrl(
-  destLat: number,
-  destLng: number,
-  originCoords?: { lat: number; lng: number } | null,
-): string {
-  const params = new URLSearchParams({
-    api: '1',
-    destination: `${destLat},${destLng}`,
-    travelmode: 'driving',
-  });
-  if (originCoords) {
-    params.set('origin', `${originCoords.lat},${originCoords.lng}`);
-  }
-  return `https://www.google.com/maps/dir/?${params.toString()}`;
-}
 
 export const EVChargingPage: React.FC = () => {
   const { user, login } = useAuth();
@@ -91,8 +81,19 @@ export const EVChargingPage: React.FC = () => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [focusedChargerId, setFocusedChargerId] = useState<string | null>(null);
-  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [locatingUser, setLocatingUser] = useState(false);
+
+  const {
+    coords: userCoords,
+    isTracking: liveGpsActive,
+    locating: locatingUser,
+    error: liveGpsError,
+    startTracking: startLiveTracking,
+    stopTracking: stopLiveTracking,
+  } = useLiveLocation({
+    onUpdate: (next) => {
+      mapRef.current?.setView([next.lat, next.lng], 13, { animate: true });
+    },
+  });
 
   // Payment Gateway Checkout state
   const [checkoutBooking, setCheckoutBooking] = useState<ChargerBooking | null>(null);
@@ -172,11 +173,14 @@ export const EVChargingPage: React.FC = () => {
           fillOpacity: 0.9,
           weight: 2.5,
         });
+        const distLabel = userCoords
+          ? ` • ${haversineKm(userCoords.lat, userCoords.lng, ch.latitude, ch.longitude)} km`
+          : '';
         const navUrl = buildGoogleMapsDirectionsUrl(ch.latitude, ch.longitude, userCoords);
         marker.bindPopup(
           `<div style="font-size:12px;line-height:1.4">
             <strong>${ch.title}</strong><br/>
-            <span>${ch.connector_type} • ${ch.power_kw} kW • ₹${ch.price_per_kwh_inr}/kWh</span><br/>
+            <span>${ch.connector_type} • ${ch.power_kw} kW • ₹${ch.price_per_kwh_inr}/kWh${distLabel}</span><br/>
             <a href="${navUrl}" target="_blank" rel="noreferrer" style="color:#0D3B2E;font-weight:700;text-decoration:underline;display:inline-block;margin-top:4px">
               Navigate in Google Maps →
             </a>
@@ -185,34 +189,35 @@ export const EVChargingPage: React.FC = () => {
         marker.on('click', () => setFocusedChargerId(ch.id));
         marker.addTo(group);
       });
+
+      if (userCoords) {
+        L.circleMarker([userCoords.lat, userCoords.lng], {
+          radius: 8,
+          color: '#1d4ed8',
+          fillColor: '#60a5fa',
+          fillOpacity: 0.95,
+          weight: 3,
+        })
+          .bindPopup(
+            `<strong>Your Live GPS</strong><br/>${userCoords.lat}, ${userCoords.lng}${
+              userCoords.accuracyM ? ` (±${userCoords.accuracyM}m)` : ''
+            }`,
+          )
+          .addTo(group);
+      }
     } catch {
       // Safe fallback when SVG renderer is unavailable (e.g. jsdom)
     }
   }, [filteredChargers, userCoords]);
 
-  const handleLocateMe = () => {
-    if (!navigator.geolocation) {
-      setFeedback('Browser GPS is unavailable. Google Maps links still open directions directly.');
-      return;
+  const handleToggleLiveTracking = () => {
+    if (liveGpsActive) {
+      stopLiveTracking();
+      setFeedback('Stopped live GPS location tracking.');
+    } else {
+      startLiveTracking();
+      setFeedback('Live GPS tracking enabled — updating distances and routes as you move.');
     }
-    setLocatingUser(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const coords = {
-          lat: Number(pos.coords.latitude.toFixed(5)),
-          lng: Number(pos.coords.longitude.toFixed(5)),
-        };
-        setUserCoords(coords);
-        mapRef.current?.setView([coords.lat, coords.lng], 13, { animate: true });
-        setFeedback(`Origin locked at ${coords.lat}, ${coords.lng} for Google Maps turn-by-turn routes.`);
-        setLocatingUser(false);
-      },
-      () => {
-        setFeedback('Could not read GPS location. Check browser permission or open Google Maps directly.');
-        setLocatingUser(false);
-      },
-      { timeout: 6000 },
-    );
   };
 
   const handleOpenCheckout = (booking: ChargerBooking, mode: CheckoutFlowMode = 'gateway') => {
@@ -342,8 +347,8 @@ export const EVChargingPage: React.FC = () => {
         city: user.city || 'Bengaluru',
         locality: newLocality,
         full_address: newAddress,
-        latitude: 12.965,
-        longitude: 77.63,
+        latitude: userCoords?.lat ?? 12.965,
+        longitude: userCoords?.lng ?? 77.63,
         amenities: ['Solar Powered', 'Private Driveway'],
         availability_hours: '07:00 - 22:00',
       });
@@ -495,25 +500,33 @@ export const EVChargingPage: React.FC = () => {
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={handleLocateMe}
-                disabled={locatingUser}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-forest-900 transition hover:bg-forest-50"
+                onClick={handleToggleLiveTracking}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                  liveGpsActive
+                    ? 'border-[#FFC857] bg-[#FFC857]/15 text-[#FFC857]'
+                    : 'border-slate-200 text-forest-900 hover:bg-forest-50'
+                }`}
               >
-                <LocateFixed className="h-3.5 w-3.5 text-[#FFC857]" />
+                <LocateFixed className={`h-3.5 w-3.5 ${liveGpsActive ? 'animate-pulse text-[#FFC857]' : 'text-[#FFC857]'}`} />
                 {locatingUser
-                  ? 'Locating GPS...'
-                  : userCoords
-                    ? 'GPS Origin Active'
-                    : 'Use My GPS Origin'}
+                  ? 'Acquiring Live GPS...'
+                  : liveGpsActive && userCoords
+                    ? `Live GPS: ${userCoords.lat}, ${userCoords.lng}`
+                    : liveGpsActive
+                      ? 'Live GPS Active (Stop)'
+                      : 'Start Live GPS Tracking'}
               </button>
               <span className="font-mono text-[11px] text-slate-500">
                 Showing {filteredChargers.length} of {chargers.length} chargers
               </span>
             </div>
           </div>
+          {liveGpsError && (
+            <p className="mt-2 text-[11px] text-rose-600">{liveGpsError}</p>
+          )}
         </Card>
 
         {feedback && (
@@ -559,9 +572,22 @@ export const EVChargingPage: React.FC = () => {
                       <Badge tone="solar">{ch.connector_type}</Badge>
                       <Badge tone="forest">{ch.power_kw} kW</Badge>
                     </div>
-                    <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-600">
+                    <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
                       <MapPin className="h-3.5 w-3.5 text-forest-700" /> {ch.locality}, {ch.city} •
                       Host: <span className="font-semibold text-forest-950">{ch.host_name}</span>
+                      {userCoords && (() => {
+                        const distKm = haversineKm(
+                          userCoords.lat,
+                          userCoords.lng,
+                          ch.latitude,
+                          ch.longitude,
+                        );
+                        return (
+                          <span className="font-mono text-[11px] font-semibold text-[#FFC857]">
+                            • {distKm} km (~{estimateDriveMinutes(distKm)}m drive)
+                          </span>
+                        );
+                      })()}
                     </p>
                     <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
                       <Lock className="h-3 w-3" /> Address revealed after acceptance •{' '}

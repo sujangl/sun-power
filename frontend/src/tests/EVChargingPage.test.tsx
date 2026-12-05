@@ -7,6 +7,7 @@ import { EVChargingPage } from '../pages/EVChargingPage';
 import { BookingPaymentGatewayModal } from '../components/ev/BookingPaymentGatewayModal';
 import { FALLBACK_CHARGERS } from '../services/evApi';
 import { extractQrTokenFromScan } from '../utils/evPaymentAccount';
+import { estimateDriveMinutes, haversineKm } from '../utils/location';
 
 describe('EVChargingPage', () => {
   it('renders EV charger marketplace, filters by connector, and opens booking modal', () => {
@@ -158,5 +159,55 @@ describe('EVChargingPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Show Our QR/i }));
     expect(screen.getByText(/1\. Show Your Payment QR/i)).toBeInTheDocument();
     expect(screen.getByText(/2\. Scan Host UPI QR/i)).toBeInTheDocument();
+  });
+
+  it('tracks real-time location via watchPosition and updates live charger distances', async () => {
+    const dist = haversineKm(12.9784, 77.6408, 12.9352, 77.6245);
+    expect(dist).toBeGreaterThan(4);
+    expect(estimateDriveMinutes(dist)).toBeGreaterThanOrEqual(8);
+
+    const clearWatch = vi.fn();
+    const watchPosition = vi.fn((onSuccess: PositionCallback) => {
+      onSuccess({
+        coords: {
+          latitude: 12.9784,
+          longitude: 77.6408,
+          accuracy: 12,
+          altitude: null,
+          altitudeAccuracy: null,
+          heading: null,
+          speed: 8,
+          toJSON: () => ({}),
+        },
+        timestamp: Date.now(),
+        toJSON: () => ({}),
+      } as GeolocationPosition);
+      return 42;
+    });
+    Object.defineProperty(navigator, 'geolocation', {
+      value: { watchPosition, clearWatch, getCurrentPosition: vi.fn() },
+      configurable: true,
+    });
+
+    const client = new QueryClient();
+    const { unmount } = render(
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <MemoryRouter>
+            <EVChargingPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Start Live GPS Tracking/i }));
+    await waitFor(() => {
+      expect(watchPosition).toHaveBeenCalled();
+      expect(screen.getByText(/Live GPS: 12\.9784, 77\.6408/i)).toBeInTheDocument();
+    });
+    expect(screen.getAllByText(/km \(~\d+m drive\)/i).length).toBeGreaterThan(0);
+
+    unmount();
+    expect(clearWatch).toHaveBeenCalledWith(42);
   });
 });

@@ -2,12 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ArrowRight, Compass, MapPin, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Compass, LocateFixed, MapPin, ShieldCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Footer } from '../components/layout/Footer';
 import { Badge, Button, Card, Input, Select } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
+import { useLiveLocation } from '../hooks/useLiveLocation';
 import { rooftopApi } from '../services/rooftopApi';
 import type { PropertyProfile, RoofType } from '../types/rooftop';
 
@@ -31,6 +32,24 @@ export const RooftopAnalysisPage: React.FC = () => {
   const [parapetHeightM, setParapetHeightM] = useState(0.9);
   const [savedProperty, setSavedProperty] = useState<PropertyProfile | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+  const {
+    coords: liveRooftopGps,
+    locating: locatingRooftopGps,
+    requestSingleFix: snapRooftopToLiveGps,
+  } = useLiveLocation({
+    onUpdate: (next) => {
+      setLatitude(next.lat);
+      setLongitude(next.lng);
+      markerRef.current?.setLatLng([next.lat, next.lng]);
+      mapRef.current?.setView([next.lat, next.lng], 16, { animate: true });
+      setMessage(
+        `Rooftop pin updated to live GPS (${next.lat}, ${next.lng}${
+          next.accuracyM ? ` • ±${next.accuracyM}m` : ''
+        }).`,
+      );
+    },
+  });
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -252,13 +271,27 @@ export const RooftopAnalysisPage: React.FC = () => {
             className="space-y-6 lg:col-span-6"
           >
             <Card className="p-4">
-              <div className="mb-3 flex items-center justify-between text-xs">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="flex items-center gap-1.5 font-semibold text-forest-950">
-                  <MapPin className="h-4 w-4 text-forest-700" /> Click map to pin rooftop location
+                  <MapPin className="h-4 w-4 text-forest-700" /> Click map or snap via Live GPS
                 </span>
-                <span className="font-mono tabular-metric text-slate-500">
-                  {latitude}, {longitude}
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={snapRooftopToLiveGps}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-forest-900 transition hover:bg-forest-50"
+                  >
+                    <LocateFixed className="h-3.5 w-3.5 text-[#FFC857]" />
+                    {locatingRooftopGps
+                      ? 'Detecting GPS...'
+                      : liveRooftopGps
+                        ? `GPS Locked (±${liveRooftopGps.accuracyM ?? 15}m)`
+                        : 'Use My Live GPS'}
+                  </button>
+                  <span className="font-mono tabular-metric text-slate-500">
+                    {latitude}, {longitude}
+                  </span>
+                </div>
               </div>
               <div ref={mapContainerRef} className="h-72 w-full rounded-xl" />
             </Card>

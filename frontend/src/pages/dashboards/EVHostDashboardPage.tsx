@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   CheckCircle2,
   IndianRupee,
+  LocateFixed,
   PlugZap,
   QrCode,
   Wallet,
@@ -25,6 +26,7 @@ import {
   WorkspaceSupportSection,
 } from '../../components/layout/WorkspaceSharedSections';
 import { ROLE_WORKSPACE_CONFIGS } from '../../config/dashboardNav';
+import { useLiveLocation } from '../../hooks/useLiveLocation';
 import { dashboardApi } from '../../services/dashboardApi';
 import { evApi } from '../../services/evApi';
 import type { ChargerBooking, ConnectorType, EVCharger, HostEarnings } from '../../types/ev';
@@ -58,6 +60,11 @@ export const EVHostDashboardPage: React.FC = () => {
   const [locality, setLocality] = useState('Indiranagar');
   const [fullAddress, setFullAddress] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const {
+    coords: hostGps,
+    locating: capturingGps,
+    requestSingleFix: captureHostGps,
+  } = useLiveLocation();
 
   const loadHostData = async () => {
     setLoading(true);
@@ -151,8 +158,8 @@ export const EVHostDashboardPage: React.FC = () => {
         city: 'Bengaluru',
         locality,
         full_address: fullAddress,
-        latitude: 12.9716,
-        longitude: 77.5946,
+        latitude: hostGps?.lat ?? 12.9716,
+        longitude: hostGps?.lng ?? 77.5946,
         amenities: ['Solar Powered', 'CCTV'],
         availability_hours: '07:00 - 22:00',
       });
@@ -223,9 +230,19 @@ export const EVHostDashboardPage: React.FC = () => {
                 onChange={(e) => setFullAddress(e.target.value)}
                 placeholder="Exact Street Address (masked until booking confirm)"
               />
-              <Button type="submit" size="sm">
-                Submit Charger for Verification
-              </Button>
+              <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-3">
+                <Button type="button" size="sm" variant="outline" onClick={captureHostGps}>
+                  <LocateFixed className="h-3.5 w-3.5" />
+                  {capturingGps
+                    ? 'Reading Live GPS...'
+                    : hostGps
+                      ? `Pinned GPS: ${hostGps.lat}, ${hostGps.lng}`
+                      : 'Pin Charger via Live GPS'}
+                </Button>
+                <Button type="submit" size="sm">
+                  Submit Charger for Verification
+                </Button>
+              </div>
             </form>
           </Card>
         );

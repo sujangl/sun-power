@@ -19,6 +19,7 @@ import {
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
 import { Badge, Button, Card, StatCard } from '../../components/ui/Primitives';
 import { rescueApi } from '../../services/rescueApi';
+import { estimateDriveMinutes, haversineKm } from '../../utils/location';
 import type { RescueAgentEarnings, RescueAgentProfile, RescueRequest } from '../../types/rescue';
 
 type AgentTab = 'overview' | 'requests' | 'active' | 'earnings' | 'profile';
@@ -66,6 +67,9 @@ export const RescueAgentDashboardPage: React.FC = () => {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const activeMapContainerRef = useRef<HTMLDivElement | null>(null);
   const activeMapRef = useRef<L.Map | null>(null);
+  const agentMarkerRef = useRef<L.CircleMarker | null>(null);
+  const agentRouteRef = useRef<L.Polyline | null>(null);
+  const [lastGpsPingAt, setLastGpsPingAt] = useState<string | null>(null);
 
   // Payouts
   const [payoutAmount, setPayoutAmount] = useState('200');
@@ -161,25 +165,73 @@ export const RescueAgentDashboardPage: React.FC = () => {
           activeMapRef.current.remove();
         } catch {}
         activeMapRef.current = null;
+        agentMarkerRef.current = null;
+        agentRouteRef.current = null;
       }
     };
   }, [tab, activeJob?.id]);
+
+  // Keep technician live GPS pin & route line synced on map
+  useEffect(() => {
+    if (!activeMapRef.current || !activeJob || !profile?.current_lat || !profile?.current_lng) {
+      return;
+    }
+    try {
+      const agPos: L.LatLngExpression = [profile.current_lat, profile.current_lng];
+      if (!agentMarkerRef.current) {
+        agentMarkerRef.current = L.circleMarker(agPos, {
+          radius: 8,
+          color: '#1d4ed8',
+          fillColor: '#60a5fa',
+          fillOpacity: 0.95,
+          weight: 3,
+        })
+          .bindPopup('Your Live Rescue Unit GPS')
+          .addTo(activeMapRef.current);
+      } else {
+        agentMarkerRef.current.setLatLng(agPos);
+      }
+      const routePts: L.LatLngExpression[] = [agPos, [activeJob.latitude, activeJob.longitude]];
+      if (!agentRouteRef.current) {
+        agentRouteRef.current = L.polyline(routePts, {
+          color: '#FFC857',
+          weight: 3,
+          dashArray: '6 6',
+        }).addTo(activeMapRef.current);
+      } else {
+        agentRouteRef.current.setLatLngs(routePts);
+      }
+    } catch {}
+  }, [profile?.current_lat, profile?.current_lng, activeJob?.id]);
 
   // Share real device GPS while on an active job
   useEffect(() => {
     if (!activeJob || !navigator.geolocation) return;
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
+        const nextLat = Number(pos.coords.latitude.toFixed(5));
+        const nextLng = Number(pos.coords.longitude.toFixed(5));
+        setProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                current_lat: nextLat,
+                current_lng: nextLng,
+                location_updated_at: new Date().toISOString(),
+              }
+            : prev,
+        );
+        setLastGpsPingAt(new Date().toLocaleTimeString());
         void rescueApi
           .updateLiveLocation({
-            latitude: Number(pos.coords.latitude.toFixed(5)),
-            longitude: Number(pos.coords.longitude.toFixed(5)),
+            latitude: nextLat,
+            longitude: nextLng,
             active_request_id: activeJob.id,
           })
           .catch(() => {});
       },
       () => {},
-      { enableHighAccuracy: true, maximumAge: 10000 },
+      { enableHighAccuracy: true, maximumAge: 5000 },
     );
     return () => navigator.geolocation.clearWatch(watchId);
   }, [activeJob?.id]);
@@ -578,6 +630,25 @@ export const RescueAgentDashboardPage: React.FC = () => {
                     ref={activeMapContainerRef}
                     className="mt-4 h-48 w-full rounded-xl bg-forest-50"
                   />
+                  {profile.current_lat && profile.current_lng && (() => {
+                    const liveDist = haversineKm(
+                      profile.current_lat,
+                      profile.current_lng,
+                      activeJob.latitude,
+                      activeJob.longitude,
+                    );
+                    return (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-forest-50 px-3 py-2 text-[11px] text-slate-600">
+                        <span className="font-mono tabular-metric">
+                          Your Live GPS: {profile.current_lat}, {profile.current_lng}
+                          {lastGpsPingAt ? ` • Broadcast ${lastGpsPingAt}` : ''}
+                        </span>
+                        <span className="font-mono font-bold tabular-metric text-forest-950">
+                          {liveDist} km (~{estimateDriveMinutes(liveDist)} min) to customer
+                        </span>
+                      </div>
+                    );
+                  })()}
 
                   {/* Status Stepper */}
                   <div className="mt-5 border-t border-slate-100 pt-4">
