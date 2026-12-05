@@ -7,6 +7,7 @@ import { NotificationCenter } from './NotificationCenter';
 import { RoleSwitcher } from './RoleSwitcher';
 import { HelpAndSupport } from './HelpAndSupport';
 import { UserProfileMenu } from './UserProfileMenu';
+import { ThemeToggleButton } from '../ui/ThemeToggleButton';
 
 export const TopNavigation: React.FC<{
   activeRole: UserRole;
@@ -41,6 +42,7 @@ export const TopNavigation: React.FC<{
 
       <div className="flex items-center gap-2">
         <RoleSwitcher activeRole={activeRole} />
+        <ThemeToggleButton />
         <NotificationCenter activeRole={activeRole} />
         <button
           type="button"

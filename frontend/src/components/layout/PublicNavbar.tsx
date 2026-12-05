@@ -4,6 +4,7 @@ import { Menu, SunMedium, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { resolveDefaultDashboardPath } from '../../config/dashboardNav';
 import { Button } from '../ui/Primitives';
+import { ThemeToggleButton } from '../ui/ThemeToggleButton';
 
 const NAV_LINKS = [
   { to: '/3d-design', label: '3D Rooftop Studio' },
@@ -57,6 +58,7 @@ export const PublicNavbar: React.FC = () => {
         </nav>
 
         <div className="hidden items-center gap-2.5 lg:flex">
+          <ThemeToggleButton />
           {user ? (
             <>
               <Button variant="outline" size="sm" onClick={() => navigate(dashboardHome)}>

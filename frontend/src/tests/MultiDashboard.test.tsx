@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ROLE_WORKSPACE_CONFIGS } from '../config/dashboardNav';
 import { AuthProvider } from '../contexts/AuthContext';
+import { ThemeProvider } from '../contexts/ThemeContext';
 import { AppRoutes } from '../App';
 import { authApi } from '../services/authApi';
 import { tokenStore } from '../services/apiClient';
@@ -69,15 +70,17 @@ describe('Multi-Dashboard Architecture & RBAC Navigation', () => {
 
     const client = new QueryClient();
     render(
-      <QueryClientProvider client={client}>
-        <AuthProvider>
-          <MemoryRouter initialEntries={['/dashboard']}>
-            <Routes>
-              <Route path="/dashboard" element={<CustomerDashboardPage />} />
-            </Routes>
-          </MemoryRouter>
-        </AuthProvider>
-      </QueryClientProvider>,
+      <ThemeProvider>
+        <QueryClientProvider client={client}>
+          <AuthProvider>
+            <MemoryRouter initialEntries={['/dashboard']}>
+              <Routes>
+                <Route path="/dashboard" element={<CustomerDashboardPage />} />
+              </Routes>
+            </MemoryRouter>
+          </AuthProvider>
+        </QueryClientProvider>
+      </ThemeProvider>,
     );
 
     expect((await screen.findAllByText(/3.24 kW/i)).length).toBeGreaterThan(0);
@@ -89,6 +92,10 @@ describe('Multi-Dashboard Architecture & RBAC Navigation', () => {
     const collapseBtn = screen.getByRole('button', { name: /Collapse sidebar/i });
     fireEvent.click(collapseBtn);
     expect(screen.getByRole('button', { name: /Expand sidebar/i })).toBeInTheDocument();
+
+    const themeBtn = screen.getByRole('button', { name: /Switch to light theme/i });
+    fireEvent.click(themeBtn);
+    expect(screen.getByRole('button', { name: /Switch to dark theme/i })).toBeInTheDocument();
 
     vi.restoreAllMocks();
   });
