@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -40,5 +40,29 @@ describe('EVChargingPage', () => {
       'href',
       expect.stringContaining('12.9352%2C77.6245'),
     );
+  });
+
+  it('reveals host settlement account and payment gateway when scanning a station QR', async () => {
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <MemoryRouter>
+            <EVChargingPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Scan \/ Enter QR/i }));
+    expect(screen.getByText(/Charger QR Check-In & Pay Account/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Scan & Fetch Account/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Verified Host Account Details/i)).toBeInTheDocument();
+      expect(screen.getByText(/meera\.nair\.ind001@solarconnect\.upi/i)).toBeInTheDocument();
+      expect(screen.getByText(/SOLR0005601/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Proceed to Payment Gateway/i })).toBeInTheDocument();
+    });
   });
 });

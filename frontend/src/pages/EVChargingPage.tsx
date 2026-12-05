@@ -6,10 +6,13 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   Building2,
+  Camera,
   CheckCircle2,
+  Copy,
   CreditCard,
   Gauge,
   IndianRupee,
+  Landmark,
   LocateFixed,
   Lock,
   MapPin,
@@ -28,6 +31,7 @@ import { Footer } from '../components/layout/Footer';
 import { Badge, Button, Card, Input, Select, StatCard } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
 import { evApi, FALLBACK_CHARGERS } from '../services/evApi';
+import { buildHostPaymentAccount } from '../utils/evPaymentAccount';
 import type {
   ChargerBooking,
   ConnectorType,
@@ -53,12 +57,14 @@ function buildGoogleMapsDirectionsUrl(
 }
 
 export const EVChargingPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, login } = useAuth();
   const navigate = useNavigate();
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const qrVideoRef = useRef<HTMLVideoElement | null>(null);
+  const qrStreamRef = useRef<MediaStream | null>(null);
 
   const [chargers, setChargers] = useState<EVCharger[]>(FALLBACK_CHARGERS);
   const [myBookings, setMyBookings] = useState<ChargerBooking[]>([]);
@@ -74,6 +80,13 @@ export const EVChargingPage: React.FC = () => {
 
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [qrInput, setQrInput] = useState('SC-EV-IND001');
+  const [qrMatchedCharger, setQrMatchedCharger] = useState<EVCharger | null>(null);
+  const [qrEnergyKwh, setQrEnergyKwh] = useState(12);
+  const [qrHours, setQrHours] = useState(2);
+  const [qrCameraActive, setQrCameraActive] = useState(false);
+  const [qrCameraStatus, setQrCameraStatus] = useState<string | null>(null);
+  const [qrCopiedAccount, setQrCopiedAccount] = useState(false);
+  const [qrProceeding, setQrProceeding] = useState(false);
 
   const [hostModalOpen, setHostModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
@@ -289,22 +302,153 @@ export const EVChargingPage: React.FC = () => {
     }
   };
 
+  const stopQrCamera = () => {
+    if (qrStreamRef.current) {
+      qrStreamRef.current.getTracks().forEach((track) => track.stop());
+      qrStreamRef.current = null;
+    }
+    setQrCameraActive(false);
+  };
+
+  useEffect(() => {
+    if (!qrModalOpen) {
+      stopQrCamera();
+      setQrCameraStatus(null);
+    }
+    return () => stopQrCamera();
+  }, [qrModalOpen]);
+
+  const lookupQrToken = async (rawToken: string): Promise<EVCharger | null> => {
+    const cleaned = rawToken.trim();
+    if (!cleaned) return null;
+    try {
+      const found = await evApi.lookupQr(cleaned);
+      setQrMatchedCharger(found);
+      return found;
+    } catch {
+      const localMatch =
+        chargers.find((c) => c.qr_token.toUpperCase() === cleaned.toUpperCase()) || null;
+      setQrMatchedCharger(localMatch);
+      if (!localMatch) {
+        setFeedback(`No charger found for QR token "${cleaned}".`);
+      }
+      return localMatch;
+    }
+  };
+
+  const openQrScannerWithToken = async (token?: string) => {
+    setQrCopiedAccount(false);
+    setQrCameraStatus(null);
+    setQrModalOpen(true);
+    if (token) {
+      setQrInput(token);
+      await lookupQrToken(token);
+    } else {
+      setQrMatchedCharger(null);
+    }
+  };
+
+  const handleToggleQrCamera = async () => {
+    if (qrCameraActive) {
+      stopQrCamera();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setQrCameraStatus(
+        'Live camera unavailable in this browser. Pick a station QR chip or enter a QR token below.',
+      );
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+      });
+      qrStreamRef.current = stream;
+      setQrCameraActive(true);
+      setQrCameraStatus('Point camera at charger QR code standee...');
+      if (qrVideoRef.current) {
+        qrVideoRef.current.srcObject = stream;
+      }
+
+      const Detector = (
+        window as unknown as {
+          BarcodeDetector?: new (opts: { formats: string[] }) => {
+            detect: (el: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
+          };
+        }
+      ).BarcodeDetector;
+      if (Detector) {
+        const detector = new Detector({ formats: ['qr_code'] });
+        const scanTick = async () => {
+          if (!qrStreamRef.current || !qrVideoRef.current) return;
+          try {
+            const codes = await detector.detect(qrVideoRef.current);
+            const rawValue = codes[0]?.rawValue?.trim();
+            if (rawValue) {
+              setQrInput(rawValue);
+              stopQrCamera();
+              await lookupQrToken(rawValue);
+              return;
+            }
+          } catch {
+            // Continue scanning next frame
+          }
+          if (qrStreamRef.current) {
+            window.setTimeout(() => void scanTick(), 400);
+          }
+        };
+        window.setTimeout(() => void scanTick(), 400);
+      } else {
+        setQrCameraStatus(
+          'Camera active. Auto QR decode requires BarcodeDetector; enter code or click a station chip.',
+        );
+      }
+    } catch {
+      setQrCameraStatus(
+        'Camera permission denied or unavailable. Enter QR token or pick a station chip below.',
+      );
+      stopQrCamera();
+    }
+  };
+
   const handleQrLookup = async (e: React.FormEvent) => {
     e.preventDefault();
+    setQrCopiedAccount(false);
+    await lookupQrToken(qrInput);
+  };
+
+  const handleQrPayAndReserve = async () => {
+    if (!qrMatchedCharger) return;
+    setQrProceeding(true);
     try {
-      const found = await evApi.lookupQr(qrInput);
-      setQrModalOpen(false);
-      setSelectedCharger(found);
-    } catch {
-      const localMatch = chargers.find(
-        (c) => c.qr_token.toUpperCase() === qrInput.trim().toUpperCase(),
-      );
-      if (localMatch) {
-        setQrModalOpen(false);
-        setSelectedCharger(localMatch);
-      } else {
-        setFeedback(`No charger found for QR token "${qrInput}".`);
+      if (!user) {
+        try {
+          await login({
+            email: 'evowner@solarconnect.demo',
+            password: 'SolarDemo@123',
+          });
+        } catch {
+          setQrModalOpen(false);
+          navigate('/auth');
+          return;
+        }
       }
+      const booking = await evApi.createBooking({
+        charger_id: qrMatchedCharger.id,
+        booking_date: bookingDate,
+        time_slot: timeSlot,
+        duration_hours: qrHours,
+        estimated_kwh: qrEnergyKwh,
+      });
+      setMyBookings((prev) => [booking, ...prev]);
+      setQrModalOpen(false);
+      await handleOpenCheckout(booking);
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : 'Unable to start QR checkout for this station.',
+      );
+    } finally {
+      setQrProceeding(false);
     }
   };
 
@@ -378,7 +522,7 @@ export const EVChargingPage: React.FC = () => {
             <Button variant="outline" onClick={() => navigate('/ev-rescue')}>
               Stranded? EV Rescue
             </Button>
-            <Button variant="outline" onClick={() => setQrModalOpen(true)}>
+            <Button variant="outline" onClick={() => void openQrScannerWithToken()}>
               <QrCode className="h-4 w-4" /> Scan / Enter QR
             </Button>
             <Button variant="secondary" onClick={() => setHostModalOpen(true)}>
@@ -545,9 +689,18 @@ export const EVChargingPage: React.FC = () => {
                       <MapPin className="h-3.5 w-3.5 text-forest-700" /> {ch.locality}, {ch.city} •
                       Host: <span className="font-semibold text-forest-950">{ch.host_name}</span>
                     </p>
-                    <p className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
+                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
                       <Lock className="h-3 w-3" /> Address revealed after acceptance •{' '}
-                      <code className="font-mono text-[#FFC857]">{ch.qr_token}</code>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void openQrScannerWithToken(ch.qr_token);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-[#FFC857]/40 bg-[#FFC857]/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#FFC857] transition hover:bg-[#FFC857]/20"
+                      >
+                        <QrCode className="h-3 w-3" /> {ch.qr_token} • QR Pay Account
+                      </button>
                     </p>
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {ch.amenities.map((a) => (
@@ -950,6 +1103,38 @@ export const EVChargingPage: React.FC = () => {
                     </span>
                   </div>
 
+                  {(() => {
+                    const matched = chargers.find((c) => c.id === checkoutBooking.charger_id);
+                    const hostAccount = buildHostPaymentAccount(
+                      matched ?? {
+                        host_id: checkoutBooking.host_id,
+                        host_name: checkoutBooking.host_name,
+                        qr_token: `SC-EV-${checkoutBooking.charger_id.slice(-6).toUpperCase()}`,
+                        locality: checkoutBooking.locality,
+                        city: 'Bengaluru',
+                      },
+                    );
+                    return (
+                      <div className="rounded-xl border border-[#FFC857]/35 bg-forest-50/60 p-3 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="flex items-center gap-1.5 font-bold text-forest-950">
+                            <Landmark className="h-3.5 w-3.5 text-[#FFC857]" /> Crediting Host Account
+                          </span>
+                          <span className="font-mono text-[11px] text-slate-500">
+                            IFSC {hostAccount.ifscCode}
+                          </span>
+                        </div>
+                        <p className="mt-1 font-semibold text-forest-900">
+                          {hostAccount.accountHolder} •{' '}
+                          <span className="font-mono text-[11px]">{hostAccount.upiId}</span>
+                        </p>
+                        <p className="font-mono text-[11px] text-slate-500">
+                          Settlement Acct: {hostAccount.settlementAccountNo} ({hostAccount.bankName})
+                        </p>
+                      </div>
+                    );
+                  })()}
+
                   <div className="grid grid-cols-3 gap-2 text-xs">
                     {[
                       { id: 'upi' as const, label: 'UPI / QR', icon: <Smartphone className="h-3.5 w-3.5" /> },
@@ -974,10 +1159,27 @@ export const EVChargingPage: React.FC = () => {
                   {paymentMethod === 'upi' && (
                     <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 p-3.5">
                       <div className="rounded-lg bg-white p-2">
-                        <QRCodeSVG
-                          value={`upi://pay?pa=solarconnect@icici&pn=SolarConnect&am=${checkoutBooking.gross_amount_inr}&tn=${checkoutBooking.id}`}
-                          size={88}
-                        />
+                        {(() => {
+                          const matched = chargers.find((c) => c.id === checkoutBooking.charger_id);
+                          const acct = buildHostPaymentAccount(
+                            matched ?? {
+                              host_id: checkoutBooking.host_id,
+                              host_name: checkoutBooking.host_name,
+                              qr_token: 'SC-EV-DIRECT',
+                              locality: checkoutBooking.locality,
+                              city: 'Bengaluru',
+                            },
+                          );
+                          return (
+                            <QRCodeSVG
+                              value={acct.buildUpiUri(
+                                checkoutBooking.gross_amount_inr,
+                                checkoutBooking.id,
+                              )}
+                              size={88}
+                            />
+                          );
+                        })()}
                       </div>
                       <div className="min-w-[200px] flex-1 space-y-2 text-xs">
                         <label className="block font-semibold text-slate-700">
@@ -1094,37 +1296,248 @@ export const EVChargingPage: React.FC = () => {
       )}
       </AnimatePresence>
 
-      {/* QR Lookup Modal */}
+      {/* QR Scanner -> Host Account & Gateway Modal */}
       <AnimatePresence>
       {qrModalOpen && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
         >
-          <Card className="w-full max-w-md shadow-elevated">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-forest-950">Charger QR Check-In</h2>
-              <button type="button" onClick={() => setQrModalOpen(false)}>
-                <X className="h-5 w-5 text-slate-400" />
+          <Card className="w-full max-w-lg shadow-elevated">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <Badge tone="solar">QR Scan to Merchant Account</Badge>
+                <h2 className="mt-1.5 font-display text-lg font-bold text-forest-950">
+                  Charger QR Check-In &amp; Pay Account
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close QR scanner"
+                onClick={() => setQrModalOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-forest-50"
+              >
+                <X className="h-5 w-5" />
               </button>
             </div>
+
             <form onSubmit={handleQrLookup} className="mt-4 space-y-3">
-              <label className="block text-xs font-semibold text-slate-700">
-                Enter Charger QR Token (try SC-EV-IND001)
-              </label>
-              <Input
-                type="text"
-                required
-                value={qrInput}
-                onChange={(e) => setQrInput(e.target.value)}
-                className="font-mono"
-              />
-              <Button type="submit" className="w-full">
-                Lookup Charger
-              </Button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Scan or Enter Charger QR Token
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void handleToggleQrCamera()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-forest-900 transition hover:bg-forest-50"
+                >
+                  <Camera className="h-3.5 w-3.5 text-[#FFC857]" />
+                  {qrCameraActive ? 'Stop Camera' : 'Use Camera Scanner'}
+                </button>
+              </div>
+
+              {qrCameraActive && (
+                <div className="overflow-hidden rounded-xl border border-[#FFC857]/40 bg-black">
+                  <video ref={qrVideoRef} autoPlay playsInline muted className="h-44 w-full object-cover" />
+                </div>
+              )}
+              {qrCameraStatus && (
+                <p className="text-[11px] text-slate-500">{qrCameraStatus}</p>
+              )}
+
+              <div className="flex gap-2">
+                <Input
+                  type="text"
+                  required
+                  value={qrInput}
+                  onChange={(e) => setQrInput(e.target.value)}
+                  placeholder="SC-EV-IND001"
+                  className="flex-1 font-mono"
+                />
+                <Button type="submit">Scan &amp; Fetch Account</Button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+                <span className="text-slate-500">Quick station QRs:</span>
+                {chargers.slice(0, 4).map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => {
+                      setQrInput(ch.qr_token);
+                      void lookupQrToken(ch.qr_token);
+                    }}
+                    className={`rounded-md px-2 py-0.5 font-mono font-semibold transition ${
+                      qrMatchedCharger?.id === ch.id
+                        ? 'bg-[#FFC857] text-[#0B0D11]'
+                        : 'border border-slate-200 text-slate-600 hover:bg-forest-50'
+                    }`}
+                  >
+                    {ch.qr_token}
+                  </button>
+                ))}
+              </div>
             </form>
+
+            {qrMatchedCharger && (() => {
+              const hostAccount = buildHostPaymentAccount(qrMatchedCharger);
+              const estTotal =
+                qrEnergyKwh * qrMatchedCharger.price_per_kwh_inr +
+                qrHours * qrMatchedCharger.price_per_hour_inr;
+              return (
+                <div className="mt-5 space-y-4 border-t border-slate-100 pt-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="font-display text-base font-bold text-forest-950">
+                        {qrMatchedCharger.title}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {qrMatchedCharger.connector_type} • {qrMatchedCharger.power_kw} kW •{' '}
+                        {qrMatchedCharger.locality}, {qrMatchedCharger.city}
+                      </p>
+                    </div>
+                    <a
+                      href={buildGoogleMapsDirectionsUrl(
+                        qrMatchedCharger.latitude,
+                        qrMatchedCharger.longitude,
+                        userCoords,
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-forest-900 hover:bg-forest-50"
+                    >
+                      <Navigation className="h-3 w-3 text-[#FFC857]" /> Google Maps
+                    </a>
+                  </div>
+
+                  {/* Verified Host Payment Account Card */}
+                  <div className="rounded-2xl border border-[#FFC857]/40 bg-forest-50/70 p-4 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 font-bold text-forest-950">
+                        <Landmark className="h-4 w-4 text-[#FFC857]" /> Verified Host Account Details
+                      </span>
+                      <Badge tone="forest">Escrow Protected</Badge>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-4">
+                      <div className="rounded-xl bg-white p-2 shadow-sm">
+                        <QRCodeSVG
+                          value={hostAccount.buildUpiUri(estTotal, qrMatchedCharger.qr_token)}
+                          size={92}
+                        />
+                      </div>
+                      <div className="min-w-[200px] flex-1 space-y-1.5">
+                        <div>
+                          <span className="text-[10px] uppercase tracking-wider text-slate-500">
+                            Account Holder
+                          </span>
+                          <p className="font-bold text-forest-950">{hostAccount.accountHolder}</p>
+                        </div>
+                        <div>
+                          <span className="text-[10px] uppercase tracking-wider text-slate-500">
+                            Verified UPI Account ID
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <code className="font-mono text-xs font-semibold text-[#FFC857]">
+                              {hostAccount.upiId}
+                            </code>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void navigator.clipboard?.writeText(hostAccount.upiId);
+                                setQrCopiedAccount(true);
+                              }}
+                              className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600 hover:bg-white"
+                            >
+                              <Copy className="h-2.5 w-2.5" />
+                              {qrCopiedAccount ? 'Copied' : 'Copy'}
+                            </button>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 pt-0.5">
+                          <div>
+                            <span className="text-[10px] uppercase tracking-wider text-slate-500">
+                              Settlement Account
+                            </span>
+                            <p className="font-mono text-[11px] font-semibold text-forest-950">
+                              {hostAccount.settlementAccountNo}
+                            </p>
+                          </div>
+                          <div>
+                            <span className="text-[10px] uppercase tracking-wider text-slate-500">
+                              IFSC Code
+                            </span>
+                            <p className="font-mono text-[11px] font-semibold text-forest-950">
+                              {hostAccount.ifscCode}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Quick Charge Amount Controls */}
+                  <div className="grid grid-cols-3 gap-3 text-xs">
+                    <div>
+                      <label className="block font-semibold text-slate-700">Energy (kWh)</label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={150}
+                        value={qrEnergyKwh}
+                        onChange={(e) => setQrEnergyKwh(Math.max(1, Number(e.target.value)))}
+                        className="mt-1 font-mono tabular-metric"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700">Duration (hrs)</label>
+                      <Input
+                        type="number"
+                        min={0.5}
+                        max={12}
+                        step={0.5}
+                        value={qrHours}
+                        onChange={(e) => setQrHours(Math.max(0.5, Number(e.target.value)))}
+                        className="mt-1 font-mono tabular-metric"
+                      />
+                    </div>
+                    <div className="rounded-xl bg-forest-50 px-3 py-2 text-right">
+                      <span className="text-[10px] text-slate-500">Payable Total</span>
+                      <p className="font-mono text-base font-bold tabular-metric text-forest-950">
+                        ₹{estTotal.toFixed(2)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap justify-between gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setDurationHours(qrHours);
+                        setEstimatedKwh(qrEnergyKwh);
+                        setQrModalOpen(false);
+                        setSelectedCharger(qrMatchedCharger);
+                      }}
+                    >
+                      Customize Slot Time
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={qrProceeding || !qrMatchedCharger.is_available}
+                      onClick={() => void handleQrPayAndReserve()}
+                    >
+                      <CreditCard className="h-4 w-4" />
+                      {qrProceeding
+                        ? 'Opening Payment Gateway...'
+                        : `Proceed to Payment Gateway (₹${estTotal.toFixed(2)})`}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })()}
           </Card>
         </motion.div>
       )}

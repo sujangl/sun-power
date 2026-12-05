@@ -5,13 +5,16 @@ import {
   CalendarCheck,
   Car,
   CheckCircle2,
+  CreditCard,
   Heart,
+  Landmark,
   MapPin,
   QrCode,
   Receipt,
   Star,
   Zap,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   Bar,
   BarChart,
@@ -29,7 +32,9 @@ import {
 } from '../../components/layout/WorkspaceSharedSections';
 import { ROLE_WORKSPACE_CONFIGS } from '../../config/dashboardNav';
 import { dashboardApi } from '../../services/dashboardApi';
-import { evApi } from '../../services/evApi';
+import { evApi, FALLBACK_CHARGERS } from '../../services/evApi';
+import { buildHostPaymentAccount } from '../../utils/evPaymentAccount';
+import type { EVCharger, PaymentReceipt } from '../../types/ev';
 import type { EVOwnerDashboardData } from '../../types/dashboard';
 import { Badge, Button, Card, Input, Select, StatCard } from '../../components/ui/Primitives';
 import {
@@ -51,6 +56,10 @@ export const EVOwnerDashboardPage: React.FC = () => {
   const [connectorFilter, setConnectorFilter] = useState('');
   const [qrInput, setQrInput] = useState('SC-EV-IND001');
   const [qrResult, setQrResult] = useState<string | null>(null);
+  const [qrCharger, setQrCharger] = useState<EVCharger | null>(null);
+  const [qrEnergyKwh, setQrEnergyKwh] = useState(12);
+  const [qrPaying, setQrPaying] = useState(false);
+  const [qrReceipt, setQrReceipt] = useState<PaymentReceipt | null>(null);
 
   // EV Profile Form
   const [make, setMake] = useState('');
@@ -106,13 +115,75 @@ export const EVOwnerDashboardPage: React.FC = () => {
 
   const handleQrLookup = async (e: React.FormEvent) => {
     e.preventDefault();
+    setQrReceipt(null);
     try {
       const ch = await evApi.lookupQr(qrInput.trim());
+      setQrCharger(ch);
       setQrResult(
         `Verified Station: ${ch.title} (${ch.connector_type}, ${ch.power_kw} kW, ₹${ch.price_per_kwh_inr}/kWh) at ${ch.locality}`,
       );
     } catch {
-      setQrResult('No verified EV charger found for that QR code.');
+      const tokenUpper = qrInput.trim().toUpperCase();
+      const dashMatch = data?.nearby_chargers.find(
+        (c) => c.qr_token.toUpperCase() === tokenUpper,
+      );
+      const fallbackMatch: EVCharger | null =
+        FALLBACK_CHARGERS.find((c) => c.qr_token.toUpperCase() === tokenUpper) ||
+        (dashMatch
+          ? {
+              id: dashMatch.id,
+              host_id: `host-${dashMatch.id.slice(-4)}`,
+              host_name: 'SolarConnect Verified Host',
+              title: dashMatch.title,
+              connector_type: dashMatch.connector_type as EVCharger['connector_type'],
+              power_kw: dashMatch.power_kw,
+              price_per_kwh_inr: dashMatch.price_per_kwh_inr,
+              price_per_hour_inr: 20,
+              city: dashMatch.city,
+              locality: dashMatch.locality,
+              full_address: null,
+              latitude: dashMatch.latitude,
+              longitude: dashMatch.longitude,
+              amenities: ['Solar Powered'],
+              availability_hours: '07:00 - 22:00',
+              qr_token: dashMatch.qr_token,
+              is_available: dashMatch.is_available,
+              is_verified: true,
+            }
+          : null);
+      setQrCharger(fallbackMatch);
+      setQrResult(
+        fallbackMatch
+          ? `Verified Station: ${fallbackMatch.title} (${fallbackMatch.connector_type}, ${fallbackMatch.power_kw} kW, ₹${fallbackMatch.price_per_kwh_inr}/kWh) at ${fallbackMatch.locality}`
+          : 'No verified EV charger found for that QR code.',
+      );
+    }
+  };
+
+  const handlePayQrStation = async () => {
+    if (!qrCharger) return;
+    setQrPaying(true);
+    try {
+      const booking = await evApi.createBooking({
+        charger_id: qrCharger.id,
+        booking_date: '2026-12-18',
+        time_slot: '11:00 - 13:00',
+        duration_hours: 2,
+        estimated_kwh: qrEnergyKwh,
+      });
+      const order = await evApi.createPaymentOrder(booking.id);
+      const receipt = await evApi.verifyPayment({
+        order_id: order.order_id,
+        payment_id: order.sandbox_payment_id,
+        signature: order.sandbox_signature,
+      });
+      setQrReceipt(receipt);
+      setFeedback(`QR Payment verified! Receipt ${receipt.receipt_number} (₹${receipt.amount_inr}).`);
+      void loadData();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Unable to process QR payment.');
+    } finally {
+      setQrPaying(false);
     }
   };
 
@@ -276,6 +347,61 @@ export const EVOwnerDashboardPage: React.FC = () => {
                 {qrResult}
               </div>
             )}
+            {qrCharger && (() => {
+              const hostAcct = buildHostPaymentAccount(qrCharger);
+              const qrTotal =
+                qrEnergyKwh * qrCharger.price_per_kwh_inr + 2 * qrCharger.price_per_hour_inr;
+              return (
+                <div className="mt-4 rounded-2xl border border-[#FFC857]/40 bg-forest-50/70 p-4 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 font-bold text-forest-950">
+                      <Landmark className="h-4 w-4 text-[#FFC857]" /> Host Payment Account
+                    </span>
+                    <Badge tone="solar">Escrow Verified</Badge>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-4">
+                    <div className="rounded-xl bg-white p-2">
+                      <QRCodeSVG
+                        value={hostAcct.buildUpiUri(qrTotal, qrCharger.qr_token)}
+                        size={86}
+                      />
+                    </div>
+                    <div className="min-w-[210px] flex-1 space-y-1">
+                      <p className="font-bold text-forest-950">{hostAcct.accountHolder}</p>
+                      <p className="font-mono text-[#FFC857]">{hostAcct.upiId}</p>
+                      <p className="font-mono text-[11px] text-slate-600">
+                        Acct: {hostAcct.settlementAccountNo} • IFSC: {hostAcct.ifscCode}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 pt-1">
+                        <Input
+                          type="number"
+                          min={1}
+                          max={150}
+                          value={qrEnergyKwh}
+                          onChange={(e) => setQrEnergyKwh(Math.max(1, Number(e.target.value)))}
+                          className="h-8 w-24 font-mono text-xs tabular-metric"
+                        />
+                        <span className="text-slate-500">kWh</span>
+                        <Button
+                          size="sm"
+                          disabled={qrPaying}
+                          onClick={() => void handlePayQrStation()}
+                        >
+                          <CreditCard className="h-3.5 w-3.5" />
+                          {qrPaying ? 'Processing...' : `Pay ₹${qrTotal.toFixed(2)} via Gateway`}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                  {qrReceipt && (
+                    <p className="mt-3 rounded-lg bg-forest-900 px-3 py-2 font-mono text-[11px] text-white">
+                      Confirmed! Receipt {qrReceipt.receipt_number} • ₹{qrReceipt.amount_inr} paid to{' '}
+                      {hostAcct.upiId}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
           </Card>
         );
 
