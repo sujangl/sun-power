@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Footer } from '../components/layout/Footer';
-import { Badge, Button, Card, StatCard } from '../components/ui/Primitives';
+import { Badge, Button, Card, Input, Select, StatCard } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
 import { rooftopApi } from '../services/rooftopApi';
 import {
@@ -242,15 +242,15 @@ export const ThreeDSolarDesignPage: React.FC = () => {
       <PublicNavbar />
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200/80 pb-6">
           <div>
             <Badge tone="solar">
               <Box className="h-3.5 w-3.5" /> Interactive 3D Rooftop Studio
             </Badge>
-            <h1 className="mt-2 font-display text-3xl font-extrabold text-forest-950">
+            <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-forest-950">
               Solar Rooftop 3D Visualization &amp; Panel Placement
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1.5 max-w-2xl text-sm text-slate-600">
               Click on the 3D roof to place panels, simulate real-time obstruction shadows across
               the day, and inspect inverter &amp; DC conduit routing.
             </p>
@@ -273,25 +273,38 @@ export const ThreeDSolarDesignPage: React.FC = () => {
           <StatCard
             label="Placed Panels"
             value={`${panels.length}`}
+            numericValue={panels.length}
             hint={`${panelWattageWp} Wp modules`}
+            iconTone="neutral"
             icon={<Layers className="h-5 w-5" />}
           />
           <StatCard
             label="Array Capacity"
             value={`${systemKw} kW`}
+            numericValue={systemKw}
+            decimals={2}
+            suffix=" kW"
             hint={`${roofLengthM}m × ${roofWidthM}m roof (${roofAreaSqFt} sq.ft)`}
+            iconTone="gold"
             icon={<Zap className="h-5 w-5" />}
           />
           <StatCard
             label="Est. Annual Yield"
             value={`${annualYieldKwh.toLocaleString()} kWh`}
+            numericValue={annualYieldKwh}
+            suffix=" kWh"
             hint={`Tilt ${tiltDeg}° • Azimuth ${azimuthDeg}°`}
+            iconTone="gold"
             icon={<Sun className="h-5 w-5" />}
           />
           <StatCard
             label="Obstruction Shading"
             value={`${shadingLossPct}%`}
+            numericValue={shadingLossPct}
+            decimals={1}
+            suffix="%"
             hint={`Sun position ${sunHour.toFixed(1)}:00 hrs`}
+            iconTone={shadingLossPct > 15 ? 'red' : 'neutral'}
             icon={<Sparkles className="h-5 w-5" />}
           />
         </div>
@@ -354,9 +367,9 @@ export const ThreeDSolarDesignPage: React.FC = () => {
                       key={preset}
                       type="button"
                       onClick={() => setCameraPreset(preset)}
-                      className={`rounded-lg px-2.5 py-1 font-semibold capitalize ${
+                      className={`rounded-lg px-2.5 py-1 font-semibold capitalize transition-all ${
                         cameraPreset === preset
-                          ? 'bg-forest-900 text-white'
+                          ? 'bg-forest-900 text-white shadow-sm'
                           : 'bg-forest-50 text-forest-900 hover:bg-forest-100'
                       }`}
                     >
@@ -458,11 +471,19 @@ export const ThreeDSolarDesignPage: React.FC = () => {
                     {slot ? (
                       <div className="mt-1.5 space-y-1 text-slate-700">
                         <p>
-                          Capacity: <strong>{slot.systemKw} kW</strong> ({slot.panelCount} panels)
+                          Capacity:{' '}
+                          <strong className="font-mono tabular-metric">{slot.systemKw} kW</strong> (
+                          <span className="font-mono tabular-metric">{slot.panelCount}</span> panels)
                         </p>
                         <p>
-                          Annual Yield: <strong>{slot.annualYieldKwh.toLocaleString()} kWh</strong>{' '}
-                          • Shading Loss: <strong>{slot.shadingLossPct}%</strong>
+                          Annual Yield:{' '}
+                          <strong className="font-mono tabular-metric">
+                            {slot.annualYieldKwh.toLocaleString()} kWh
+                          </strong>{' '}
+                          • Shading Loss:{' '}
+                          <strong className="font-mono tabular-metric">
+                            {slot.shadingLossPct}%
+                          </strong>
                         </p>
                       </div>
                     ) : (
@@ -482,18 +503,18 @@ export const ThreeDSolarDesignPage: React.FC = () => {
               <div className="mt-4 space-y-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">Design Name</label>
-                  <input
+                  <Input
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    className="mt-1.5"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">
-                      Length ({roofLengthM}m)
+                      Length (<span className="font-mono tabular-metric">{roofLengthM}m</span>)
                     </label>
                     <input
                       type="range"
@@ -507,7 +528,7 @@ export const ThreeDSolarDesignPage: React.FC = () => {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">
-                      Width ({roofWidthM}m)
+                      Width (<span className="font-mono tabular-metric">{roofWidthM}m</span>)
                     </label>
                     <input
                       type="range"
@@ -524,34 +545,34 @@ export const ThreeDSolarDesignPage: React.FC = () => {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">Roof Type</label>
-                    <select
+                    <Select
                       value={roofType}
                       onChange={(e) => setRoofType(e.target.value as RoofType)}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs"
+                      className="mt-1.5 text-xs"
                     >
                       <option value="flat_rcc">Flat RCC Terrace</option>
                       <option value="sloped_metal">Sloped Metal</option>
                       <option value="tiled">Tiled Roof</option>
-                    </select>
+                    </Select>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">Panel Wp</label>
-                    <select
+                    <Select
                       value={panelWattageWp}
                       onChange={(e) => setPanelWattageWp(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs"
+                      className="mt-1.5 text-xs font-mono tabular-metric"
                     >
                       <option value={540}>540 Wp</option>
                       <option value={550}>550 Wp</option>
                       <option value={450}>450 Wp</option>
-                    </select>
+                    </Select>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">
-                      Tilt ({tiltDeg}°)
+                      Tilt (<span className="font-mono tabular-metric">{tiltDeg}°</span>)
                     </label>
                     <input
                       type="range"
@@ -565,7 +586,7 @@ export const ThreeDSolarDesignPage: React.FC = () => {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">
-                      Azimuth ({azimuthDeg}°)
+                      Azimuth (<span className="font-mono tabular-metric">{azimuthDeg}°</span>)
                     </label>
                     <input
                       type="range"
@@ -582,7 +603,7 @@ export const ThreeDSolarDesignPage: React.FC = () => {
                 <div className="border-t border-slate-100 pt-3">
                   <div className="flex justify-between text-xs font-semibold text-slate-700">
                     <span>Sun Time of Day</span>
-                    <span>{sunHour.toFixed(1)}:00 hrs</span>
+                    <span className="font-mono tabular-metric">{sunHour.toFixed(1)}:00 hrs</span>
                   </div>
                   <input
                     type="range"

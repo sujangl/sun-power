@@ -24,9 +24,10 @@ import {
   Upload,
   Wrench,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Footer } from '../components/layout/Footer';
-import { Badge, Button, Card } from '../components/ui/Primitives';
+import { Badge, Button, Card, Input, Select } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
 import {
   createRescueWebSocket,
@@ -182,25 +183,30 @@ const NearbyAgentCard: React.FC<{
   customerLat: number;
   customerLng: number;
 }> = ({ agent, customerLat, customerLng }) => (
-  <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs">
+  <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-forest-900/30 hover:shadow-md">
     <div className="flex flex-wrap items-center justify-between gap-1.5">
       <span className="font-bold text-forest-950">{agent.full_name}</span>
       <div className="flex items-center gap-1.5">
         {agent.is_demo && <Badge tone="amber">Demo</Badge>}
         <Badge tone="solar">
-          {agent.distance_km} km • ~{agent.eta_minutes}m
+          <span className="font-mono tabular-metric">
+            {agent.distance_km} km • ~{agent.eta_minutes}m
+          </span>
         </Badge>
       </div>
     </div>
     <p className="mt-1 text-slate-600">{agent.headline}</p>
     <p className="mt-1 text-slate-500">
-      {agent.demo_location_label} ({agent.approx_lat}, {agent.approx_lng}) • Rating{' '}
-      {agent.rating_avg.toFixed(1)} ★
+      {agent.demo_location_label} (
+      <span className="font-mono tabular-metric">
+        {agent.approx_lat}, {agent.approx_lng}
+      </span>
+      ) • Rating <span className="font-mono tabular-metric">{agent.rating_avg.toFixed(1)}</span> ★
     </p>
     <div className="mt-2.5 flex flex-wrap items-center gap-2">
       <a
         href={`tel:${agent.contact_number}`}
-        className="inline-flex items-center gap-1 rounded-lg border border-forest-900/20 bg-forest-50 px-2.5 py-1 font-semibold text-forest-900 hover:bg-forest-100"
+        className="inline-flex items-center gap-1 rounded-lg border border-forest-900/20 bg-forest-50 px-2.5 py-1 font-mono font-semibold tabular-metric text-forest-900 transition hover:bg-forest-100"
       >
         <Phone className="h-3 w-3" /> {agent.contact_number}
       </a>
@@ -208,7 +214,7 @@ const NearbyAgentCard: React.FC<{
         href={`https://www.google.com/maps/dir/?api=1&origin=${agent.approx_lat},${agent.approx_lng}&destination=${customerLat},${customerLng}&travelmode=driving`}
         target="_blank"
         rel="noreferrer"
-        className="inline-flex items-center gap-1 rounded-lg bg-forest-900 px-2.5 py-1 font-semibold text-white hover:bg-forest-800"
+        className="inline-flex items-center gap-1 rounded-lg bg-forest-900 px-2.5 py-1 font-semibold text-white transition hover:bg-forest-800"
       >
         <Navigation className="h-3 w-3" /> Navigate on Google Maps
       </a>
@@ -725,31 +731,40 @@ export const EVRescuePage: React.FC = () => {
       </section>
 
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        {showHowItWorks && (
-          <Card className="mb-8 border-forest-900/20 bg-forest-50/50">
-            <h2 className="font-display text-lg font-bold text-forest-950">
-              How EV Rescue Works
-            </h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-4 text-xs text-slate-700">
-              <div>
-                <p className="font-bold text-forest-900">1. Share Vehicle &amp; Issue</p>
-                <p className="mt-1">Select EV category, symptoms, and optional photos.</p>
-              </div>
-              <div>
-                <p className="font-bold text-forest-900">2. Consent &amp; Pin Location</p>
-                <p className="mt-1">Exact GPS is shared only with your assigned verified agent.</p>
-              </div>
-              <div>
-                <p className="font-bold text-forest-900">3. Live Tracking &amp; Quote</p>
-                <p className="mt-1">Track real technician GPS and approve any extra parts upfront.</p>
-              </div>
-              <div>
-                <p className="font-bold text-forest-900">4. Verify &amp; Pay</p>
-                <p className="mt-1">Confirm repair, pay securely, and download your digital receipt.</p>
-              </div>
-            </div>
-          </Card>
-        )}
+        <AnimatePresence>
+          {showHowItWorks && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <Card className="mb-8 border-forest-900/20 bg-forest-50/50">
+                <h2 className="font-display text-lg font-bold text-forest-950">
+                  How EV Rescue Works
+                </h2>
+                <div className="mt-4 grid gap-4 text-xs text-slate-700 sm:grid-cols-4">
+                  <div>
+                    <p className="font-bold text-forest-900">1. Share Vehicle &amp; Issue</p>
+                    <p className="mt-1">Select EV category, symptoms, and optional photos.</p>
+                  </div>
+                  <div>
+                    <p className="font-bold text-forest-900">2. Consent &amp; Pin Location</p>
+                    <p className="mt-1">Exact GPS is shared only with your assigned verified agent.</p>
+                  </div>
+                  <div>
+                    <p className="font-bold text-forest-900">3. Live Tracking &amp; Quote</p>
+                    <p className="mt-1">Track real technician GPS and approve any extra parts upfront.</p>
+                  </div>
+                  <div>
+                    <p className="font-bold text-forest-900">4. Verify &amp; Pay</p>
+                    <p className="mt-1">Confirm repair, pay securely, and download your digital receipt.</p>
+                  </div>
+                </div>
+              </Card>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {feedback && (
           <div className="mb-6 flex items-center justify-between rounded-xl border border-forest-900/15 bg-forest-50 px-4 py-3 text-sm font-medium text-forest-950">
@@ -779,10 +794,12 @@ export const EVRescuePage: React.FC = () => {
                       key={step}
                       type="button"
                       onClick={() => setWizardStep(step)}
-                      className={`h-8 w-8 rounded-full text-xs font-bold ${
+                      className={`h-8 w-8 rounded-full font-mono text-xs font-bold tabular-metric transition-all ${
                         wizardStep === step
-                          ? 'bg-forest-900 text-white'
-                          : 'bg-forest-50 text-forest-900'
+                          ? 'bg-[#FFC857] text-[#0B0D11] shadow-sm'
+                          : step < wizardStep
+                            ? 'border border-[#FFC857]/40 bg-forest-50 text-forest-900'
+                            : 'bg-forest-50 text-forest-900 hover:bg-forest-100'
                       }`}
                     >
                       {step}
@@ -802,25 +819,25 @@ export const EVRescuePage: React.FC = () => {
                         <label className="block text-xs font-semibold text-slate-700">
                           Vehicle Type
                         </label>
-                        <select
+                        <Select
                           value={vehicleType}
                           onChange={(e) => setVehicleType(e.target.value as VehicleCategory)}
-                          className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                          className="mt-1.5"
                         >
                           <option value="Electric Scooter">Electric Scooter</option>
                           <option value="Electric Bike">Electric Bike</option>
                           <option value="Electric Car">Electric Car</option>
                           <option value="Other">Other EV</option>
-                        </select>
+                        </Select>
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-slate-700">Brand</label>
-                        <input
+                        <Input
                           type="text"
                           required
                           value={vehicleBrand}
                           onChange={(e) => setVehicleBrand(e.target.value)}
-                          className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                          className="mt-1.5"
                         />
                       </div>
                     </div>
@@ -828,37 +845,37 @@ export const EVRescuePage: React.FC = () => {
                     <div className="grid grid-cols-3 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700">Model</label>
-                        <input
+                        <Input
                           type="text"
                           required
                           value={vehicleModel}
                           onChange={(e) => setVehicleModel(e.target.value)}
-                          className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                          className="mt-1.5"
                         />
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-slate-700">
                           Reg. No (optional)
                         </label>
-                        <input
+                        <Input
                           type="text"
                           value={registrationNumber}
                           onChange={(e) => setRegistrationNumber(e.target.value)}
                           placeholder="KA-01-EV-1234"
-                          className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                          className="mt-1.5 font-mono"
                         />
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-slate-700">
                           Battery % (opt)
                         </label>
-                        <input
+                        <Input
                           type="number"
                           min={0}
                           max={100}
                           value={batteryPct}
                           onChange={(e) => setBatteryPct(e.target.value)}
-                          className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                          className="mt-1.5 font-mono tabular-metric"
                         />
                       </div>
                     </div>
@@ -880,21 +897,21 @@ export const EVRescuePage: React.FC = () => {
                       <label className="block text-xs font-semibold text-slate-700">
                         Select Issue
                       </label>
-                      <select
+                      <Select
                         value={selectedProblem}
                         onChange={(e) => {
                           const found = PROBLEM_OPTIONS.find((p) => p.label === e.target.value);
                           setSelectedProblem(e.target.value);
                           if (found) setCategorySlug(found.slug);
                         }}
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                        className="mt-1.5"
                       >
                         {PROBLEM_OPTIONS.map((p) => (
                           <option key={p.label} value={p.label}>
                             {p.label}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </div>
 
                     <div>
@@ -911,10 +928,10 @@ export const EVRescuePage: React.FC = () => {
                                   active ? prev.filter((s) => s !== chip) : [...prev, chip],
                                 )
                               }
-                              className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                              className={`rounded-full border px-3 py-1 text-xs font-semibold transition-all active:scale-[0.98] ${
                                 active
-                                  ? 'border-forest-900 bg-forest-900 text-white'
-                                  : 'border-slate-200 bg-white text-slate-600'
+                                  ? 'border-forest-900 bg-forest-900 text-white shadow-sm'
+                                  : 'border-slate-200 bg-white text-slate-600 hover:border-forest-900/35'
                               }`}
                             >
                               {chip}
@@ -946,7 +963,7 @@ export const EVRescuePage: React.FC = () => {
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
                         placeholder="Any dashboard error codes, noises, or sudden shutoff details..."
-                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-forest-900 focus:ring-2 focus:ring-forest-900/15"
                       />
                     </div>
 
@@ -996,23 +1013,23 @@ export const EVRescuePage: React.FC = () => {
                         <label className="block text-xs font-semibold text-slate-700">
                           Street / Area Address
                         </label>
-                        <input
+                        <Input
                           type="text"
                           required
                           value={address}
                           onChange={(e) => setAddress(e.target.value)}
-                          className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                          className="mt-1.5"
                         />
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-slate-700">
                           Nearby Landmark
                         </label>
-                        <input
+                        <Input
                           type="text"
                           value={landmark}
                           onChange={(e) => setLandmark(e.target.value)}
-                          className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                          className="mt-1.5"
                         />
                       </div>
                     </div>
@@ -1022,17 +1039,18 @@ export const EVRescuePage: React.FC = () => {
                         <label className="block text-xs font-semibold text-slate-700">
                           Location Notes
                         </label>
-                        <input
+                        <Input
                           type="text"
                           value={locationNotes}
                           onChange={(e) => setLocationNotes(e.target.value)}
                           placeholder="e.g., Parked beside service lane"
-                          className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                          className="mt-1.5"
                         />
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-slate-700">
-                          Search Radius ({searchRadiusKm} km)
+                          Search Radius (
+                          <span className="font-mono tabular-metric">{searchRadiusKm} km</span>)
                         </label>
                         <input
                           type="range"
@@ -1041,7 +1059,7 @@ export const EVRescuePage: React.FC = () => {
                           step={5}
                           value={searchRadiusKm}
                           onChange={(e) => setSearchRadiusKm(Number(e.target.value))}
-                          className="mt-2 w-full accent-forest-900"
+                          className="mt-2.5 w-full accent-forest-900"
                         />
                       </div>
                     </div>
@@ -1049,13 +1067,22 @@ export const EVRescuePage: React.FC = () => {
                     <div className="rounded-xl bg-forest-50 p-4 text-xs">
                       <div className="flex justify-between font-bold text-forest-950">
                         <span>Estimated Rescue Fee ({selectedCategory.title})</span>
-                        <span>₹{estimatedTotal}</span>
+                        <span className="font-mono tabular-metric">₹{estimatedTotal}</span>
                       </div>
                       <p className="mt-1 text-slate-600">
-                        Includes ₹{selectedCategory.base_inspection_fee_inr} inspection + ~4km
-                        travel + ₹{selectedCategory.labour_fee_inr} labour + ₹
-                        {selectedCategory.emergency_surcharge_inr} priority dispatch. Extra parts
-                        always require your approval.
+                        Includes{' '}
+                        <span className="font-mono tabular-metric">
+                          ₹{selectedCategory.base_inspection_fee_inr}
+                        </span>{' '}
+                        inspection + ~4km travel +{' '}
+                        <span className="font-mono tabular-metric">
+                          ₹{selectedCategory.labour_fee_inr}
+                        </span>{' '}
+                        labour +{' '}
+                        <span className="font-mono tabular-metric">
+                          ₹{selectedCategory.emergency_surcharge_inr}
+                        </span>{' '}
+                        priority dispatch. Extra parts always require your approval.
                       </p>
                     </div>
 
@@ -1418,7 +1445,7 @@ export const EVRescuePage: React.FC = () => {
                 <span className="flex items-center gap-1.5 font-semibold text-forest-950">
                   <MapPin className="h-4 w-4 text-forest-700" /> Interactive SOS &amp; Tracking Map
                 </span>
-                <span className="text-slate-500">
+                <span className="font-mono tabular-metric text-slate-500">
                   {latitude}, {longitude}
                 </span>
               </div>
@@ -1464,14 +1491,19 @@ export const EVRescuePage: React.FC = () => {
           </h2>
           <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {categories.map((cat) => (
-              <Card key={cat.slug} className="flex flex-col justify-between p-5">
+              <Card
+                key={cat.slug}
+                className="flex flex-col justify-between p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-forest-900/25 hover:shadow-md"
+              >
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="font-display text-base font-bold text-forest-950">
                       <Wrench className="mr-1.5 inline h-4 w-4 text-forest-700" />
                       {cat.title}
                     </h3>
-                    <Badge tone="forest">From ₹{cat.min_charge_inr}</Badge>
+                    <Badge tone="forest">
+                      <span className="font-mono tabular-metric">From ₹{cat.min_charge_inr}</span>
+                    </Badge>
                   </div>
                   <p className="mt-2 text-xs text-slate-600">{cat.description}</p>
                   <p className="mt-2 text-[11px] text-slate-500">

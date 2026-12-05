@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { ArrowRight, Compass, MapPin, ShieldCheck } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Footer } from '../components/layout/Footer';
-import { Badge, Button, Card } from '../components/ui/Primitives';
+import { Badge, Button, Card, Input, Select } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
 import { rooftopApi } from '../services/rooftopApi';
 import type { PropertyProfile, RoofType } from '../types/rooftop';
@@ -107,141 +108,155 @@ export const RooftopAnalysisPage: React.FC = () => {
     <div className="min-h-screen bg-canvas">
       <PublicNavbar />
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        <Badge tone="forest">
-          <Compass className="h-3.5 w-3.5" /> Site &amp; Rooftop Profile
-        </Badge>
-        <h1 className="mt-3 font-display text-3xl font-extrabold text-forest-950">
-          Rooftop Suitability &amp; GPS Site Pinning
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Pin your property on the map, enter roof dimensions, and launch directly into the 3D
-          panel placement studio.
-        </p>
+        <div className="border-b border-slate-200/80 pb-6">
+          <Badge tone="forest">
+            <Compass className="h-3.5 w-3.5" /> Site &amp; Rooftop Profile
+          </Badge>
+          <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-forest-950">
+            Rooftop Suitability &amp; GPS Site Pinning
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-slate-600">
+            Pin your property on the map, enter roof dimensions, and launch directly into the 3D
+            panel placement studio.
+          </p>
+        </div>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-12">
-          <Card className="lg:col-span-6">
-            <h2 className="font-display text-lg font-bold text-forest-950">Property Dimensions</h2>
-            <form onSubmit={handleSaveProperty} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Property Name</label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Street Address</label>
-                <input
-                  type="text"
-                  required
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25 }}
+            className="lg:col-span-6"
+          >
+            <Card>
+              <h2 className="font-display text-lg font-bold text-forest-950">Property Dimensions</h2>
+              <form onSubmit={handleSaveProperty} className="mt-4 space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">City</label>
-                  <input
+                  <label className="block text-xs font-semibold text-slate-700">Property Name</label>
+                  <Input
                     type="text"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="mt-1.5"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">State</label>
-                  <input
+                  <label className="block text-xs font-semibold text-slate-700">Street Address</label>
+                  <Input
                     type="text"
-                    value={stateName}
-                    onChange={(e) => setStateName(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    required
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    className="mt-1.5"
                   />
                 </div>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">City</label>
+                    <Input
+                      type="text"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      className="mt-1.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">State</label>
+                    <Input
+                      type="text"
+                      value={stateName}
+                      onChange={(e) => setStateName(e.target.value)}
+                      className="mt-1.5"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">Length (m)</label>
+                    <Input
+                      type="number"
+                      min={4}
+                      max={60}
+                      value={roofLengthM}
+                      onChange={(e) => setRoofLengthM(Number(e.target.value))}
+                      className="mt-1.5 font-mono tabular-metric"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">Width (m)</label>
+                    <Input
+                      type="number"
+                      min={4}
+                      max={60}
+                      value={roofWidthM}
+                      onChange={(e) => setRoofWidthM(Number(e.target.value))}
+                      className="mt-1.5 font-mono tabular-metric"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">Parapet (m)</label>
+                    <Input
+                      type="number"
+                      step={0.1}
+                      min={0}
+                      max={3}
+                      value={parapetHeightM}
+                      onChange={(e) => setParapetHeightM(Number(e.target.value))}
+                      className="mt-1.5 font-mono tabular-metric"
+                    />
+                  </div>
+                </div>
+
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Length (m)</label>
-                  <input
-                    type="number"
-                    min={4}
-                    max={60}
-                    value={roofLengthM}
-                    onChange={(e) => setRoofLengthM(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
+                  <label className="block text-xs font-semibold text-slate-700">Roof Type</label>
+                  <Select
+                    value={roofType}
+                    onChange={(e) => setRoofType(e.target.value as RoofType)}
+                    className="mt-1.5"
+                  >
+                    <option value="flat_rcc">Flat RCC Terrace</option>
+                    <option value="sloped_metal">Sloped Metal Roof</option>
+                    <option value="tiled">Tiled Pitched Roof</option>
+                  </Select>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">Width (m)</label>
-                  <input
-                    type="number"
-                    min={4}
-                    max={60}
-                    value={roofWidthM}
-                    onChange={(e) => setRoofWidthM(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
+
+                {message && (
+                  <div className="rounded-xl border border-forest-900/15 bg-forest-50 px-3.5 py-2.5 text-xs font-medium text-forest-900">
+                    {message}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-3 pt-1">
+                  <Button type="submit">{user ? 'Save Property Profile' : 'Continue to 3D Studio'}</Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() =>
+                      navigate(
+                        `/3d-design?length=${roofLengthM}&width=${roofWidthM}&roofType=${roofType}`,
+                      )
+                    }
+                  >
+                    Open in 3D Designer <ArrowRight className="h-4 w-4" />
+                  </Button>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">Parapet (m)</label>
-                  <input
-                    type="number"
-                    step={0.1}
-                    min={0}
-                    max={3}
-                    value={parapetHeightM}
-                    onChange={(e) => setParapetHeightM(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
+              </form>
+            </Card>
+          </motion.div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Roof Type</label>
-                <select
-                  value={roofType}
-                  onChange={(e) => setRoofType(e.target.value as RoofType)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="flat_rcc">Flat RCC Terrace</option>
-                  <option value="sloped_metal">Sloped Metal Roof</option>
-                  <option value="tiled">Tiled Pitched Roof</option>
-                </select>
-              </div>
-
-              {message && (
-                <div className="rounded-xl bg-forest-50 px-3.5 py-2.5 text-xs font-medium text-forest-900">
-                  {message}
-                </div>
-              )}
-
-              <div className="flex flex-wrap gap-3">
-                <Button type="submit">{user ? 'Save Property Profile' : 'Continue to 3D Studio'}</Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() =>
-                    navigate(
-                      `/3d-design?length=${roofLengthM}&width=${roofWidthM}&roofType=${roofType}`,
-                    )
-                  }
-                >
-                  Open in 3D Designer <ArrowRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </form>
-          </Card>
-
-          <div className="space-y-6 lg:col-span-6">
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25, delay: 0.06 }}
+            className="space-y-6 lg:col-span-6"
+          >
             <Card className="p-4">
               <div className="mb-3 flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 font-semibold text-forest-950">
                   <MapPin className="h-4 w-4 text-forest-700" /> Click map to pin rooftop location
                 </span>
-                <span className="text-slate-500">
+                <span className="font-mono tabular-metric text-slate-500">
                   {latitude}, {longitude}
                 </span>
               </div>
@@ -258,23 +273,23 @@ export const RooftopAnalysisPage: React.FC = () => {
               <div className="mt-4 grid grid-cols-3 gap-4">
                 <div>
                   <p className="text-xs text-slate-300">Score</p>
-                  <p className="mt-1 font-display text-2xl font-bold text-solar-400">
+                  <p className="mt-1 font-mono text-2xl font-bold tabular-metric text-solar-400">
                     {savedProperty?.suitability_score ?? suitabilityScore}/100
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-slate-300">Usable Area</p>
-                  <p className="mt-1 font-display text-2xl font-bold">
+                  <p className="mt-1 font-mono text-2xl font-bold tabular-metric">
                     {savedProperty?.usable_area_sqft ?? usableSqFt} sq.ft
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-slate-300">Est. Max Array</p>
-                  <p className="mt-1 font-display text-2xl font-bold">{maxEstKw} kW</p>
+                  <p className="mt-1 font-mono text-2xl font-bold tabular-metric">{maxEstKw} kW</p>
                 </div>
               </div>
             </Card>
-          </div>
+          </motion.div>
         </div>
       </div>
       <Footer />
