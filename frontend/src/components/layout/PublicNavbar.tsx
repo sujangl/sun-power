@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Menu, SunMedium, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { resolveDefaultDashboardPath } from '../../config/dashboardNav';
 import { Button } from '../ui/Primitives';
 
 const NAV_LINKS = [
@@ -18,18 +19,7 @@ export const PublicNavbar: React.FC = () => {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const dashboardHome =
-    user?.primary_role === 'ev_host'
-      ? '/dashboard/ev-host'
-      : user?.primary_role === 'expert'
-        ? '/dashboard/expert'
-        : user?.primary_role === 'vendor'
-          ? '/dashboard/vendor'
-          : user?.primary_role === 'rescue_agent'
-            ? '/dashboard/rescue-agent'
-            : user?.primary_role === 'admin'
-              ? '/dashboard/admin'
-              : '/dashboard';
+  const dashboardHome = user ? resolveDefaultDashboardPath(user.primary_role) : '/dashboard';
 
   return (
     <header className="glass-surface sticky top-0 z-40 border-b border-forest-900/10">

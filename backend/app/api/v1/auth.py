@@ -15,6 +15,7 @@ from app.core.security import (
     verify_password,
 )
 from app.models.user import RefreshToken, User, UserRole
+from app.models.workspace import AuditLog
 from app.schemas.auth import (
     ActivateRoleRequest,
     AuthTokenResponse,
@@ -80,6 +81,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> AuthTok
     if UserRole.CUSTOMER.value not in roles:
         roles.append(UserRole.CUSTOMER.value)
 
+    is_consumer_role = payload.primary_role in (UserRole.CUSTOMER, UserRole.EV_OWNER)
     user = User(
         full_name=payload.full_name.strip(),
         email=normalized_email,
@@ -89,10 +91,20 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> AuthTok
         state=payload.state.strip(),
         primary_role=payload.primary_role.value,
         roles=roles,
-        is_verified=payload.primary_role == UserRole.CUSTOMER,
+        is_verified=is_consumer_role,
     )
     db.add(user)
     db.flush()
+    db.add(
+        AuditLog(
+            actor_user_id=user.id,
+            actor_email=user.email,
+            action="user.registered",
+            target_type="user",
+            target_id=user.id,
+            details={"primary_role": user.primary_role, "roles": roles},
+        )
+    )
     return _issue_session_tokens(db, user)
 
 
@@ -184,17 +196,27 @@ def activate_role(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> UserResponse:
-    """Activate an additional role (e.g., EV Host) on an existing account."""
-    if payload.role == UserRole.ADMIN:
+    """Activate an eligible additional role (EV Owner or EV Host) on an existing account."""
+    if payload.role in (UserRole.ADMIN, UserRole.VENDOR, UserRole.EXPERT):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin role cannot be self-activated.",
+            detail="Privileged or practitioner roles require administrator verification.",
         )
 
     roles = list(current_user.roles or [])
     if payload.role.value not in roles:
         roles.append(payload.role.value)
         current_user.roles = roles
+        db.add(
+            AuditLog(
+                actor_user_id=current_user.id,
+                actor_email=current_user.email,
+                action="user.role_activated",
+                target_type="user",
+                target_id=current_user.id,
+                details={"role": payload.role.value},
+            )
+        )
         db.commit()
         db.refresh(current_user)
     return UserResponse.model_validate(current_user)

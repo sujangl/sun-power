@@ -10,6 +10,7 @@ from app.models.base import Base, TimestampMixin, generate_uuid, utc_now
 
 class UserRole(str, Enum):
     CUSTOMER = "customer"
+    EV_OWNER = "ev_owner"
     EV_HOST = "ev_host"
     EXPERT = "expert"
     VENDOR = "vendor"

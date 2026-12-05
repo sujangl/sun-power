@@ -1,0 +1,567 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  BatteryCharging,
+  CalendarCheck,
+  Car,
+  CheckCircle2,
+  Heart,
+  MapPin,
+  QrCode,
+  Receipt,
+  Star,
+  Zap,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { DashboardLayout } from '../../components/layout/DashboardLayout';
+import { QuickActionPanel } from '../../components/layout/QuickActionPanel';
+import {
+  WorkspaceSettingsSection,
+  WorkspaceSupportSection,
+} from '../../components/layout/WorkspaceSharedSections';
+import { ROLE_WORKSPACE_CONFIGS } from '../../config/dashboardNav';
+import { dashboardApi } from '../../services/dashboardApi';
+import { evApi } from '../../services/evApi';
+import type { EVOwnerDashboardData } from '../../types/dashboard';
+import { Badge, Button, Card, StatCard } from '../../components/ui/Primitives';
+import {
+  DashboardEmptyState,
+  DashboardErrorState,
+  DashboardSkeleton,
+} from '../../components/ui/DashboardStates';
+
+export const EVOwnerDashboardPage: React.FC = () => {
+  const { section = 'overview' } = useParams<{ section?: string }>();
+  const navigate = useNavigate();
+
+  const [data, setData] = useState<EVOwnerDashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  // Filters & QR
+  const [connectorFilter, setConnectorFilter] = useState('');
+  const [qrInput, setQrInput] = useState('SC-EV-IND001');
+  const [qrResult, setQrResult] = useState<string | null>(null);
+
+  // EV Profile Form
+  const [make, setMake] = useState('');
+  const [model, setModel] = useState('');
+  const [evConnector, setEvConnector] = useState('CCS2');
+  const [batteryKwh, setBatteryKwh] = useState(40.5);
+  const [regNo, setRegNo] = useState('');
+
+  const loadData = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await dashboardApi.getEvOwner();
+      setData(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load EV Owner dashboard.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadData();
+  }, []);
+
+  const config = ROLE_WORKSPACE_CONFIGS.ev_owner;
+  const currentNav = config.navItems.find((i) => i.slug === section) || config.navItems[0];
+
+  const handleBookQuick = async (chargerId: string) => {
+    try {
+      await evApi.createBooking({
+        charger_id: chargerId,
+        booking_date: '2026-12-18',
+        time_slot: '11:00 - 13:00',
+        duration_hours: 2,
+        estimated_kwh: 14,
+      });
+      setFeedback('Reserved charging slot! Pay or view status under My Bookings.');
+      void loadData();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Could not book slot.');
+    }
+  };
+
+  const handleToggleFavorite = async (chargerId: string) => {
+    try {
+      await dashboardApi.toggleFavoriteCharger(chargerId);
+      void loadData();
+    } catch {
+      setFeedback('Could not update favourites.');
+    }
+  };
+
+  const handleQrLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const ch = await evApi.lookupQr(qrInput.trim());
+      setQrResult(
+        `Verified Station: ${ch.title} (${ch.connector_type}, ${ch.power_kw} kW, ₹${ch.price_per_kwh_inr}/kWh) at ${ch.locality}`,
+      );
+    } catch {
+      setQrResult('No verified EV charger found for that QR code.');
+    }
+  };
+
+  const handleAddVehicle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await dashboardApi.addEvVehicle({
+        make,
+        model,
+        vehicle_type: 'Electric Car',
+        connector_type: evConnector,
+        battery_kwh: batteryKwh,
+        registration_no: regNo || null,
+      });
+      setMake('');
+      setModel('');
+      setRegNo('');
+      setFeedback('Saved EV to your profile.');
+      void loadData();
+    } catch {
+      setFeedback('Could not add EV.');
+    }
+  };
+
+  const renderSection = () => {
+    if (loading) return <DashboardSkeleton />;
+    if (error || !data) {
+      return <DashboardErrorState message={error || 'Unable to load EV Owner data.'} onRetry={loadData} />;
+    }
+
+    const s = data.summary;
+
+    switch (section) {
+      case 'find-nearby-chargers':
+      case 'favourite-chargers': {
+        const list = (
+          section === 'favourite-chargers'
+            ? data.nearby_chargers.filter((c) => c.is_favorite)
+            : data.nearby_chargers
+        ).filter((c) => !connectorFilter || c.connector_type === connectorFilter);
+
+        return (
+          <Card>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-bold text-forest-950">{currentNav.label}</h2>
+              <select
+                value={connectorFilter}
+                onChange={(e) => setConnectorFilter(e.target.value)}
+                className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+              >
+                <option value="">All Connectors</option>
+                <option value="Type 2">Type 2</option>
+                <option value="CCS2">CCS2</option>
+                <option value="Bharat AC-001">Bharat AC-001</option>
+              </select>
+            </div>
+            {list.length === 0 ? (
+              <div className="mt-4">
+                <DashboardEmptyState
+                  title="No matching chargers"
+                  description="Clear the connector filter or favourite a charger from Find Nearby Chargers."
+                />
+              </div>
+            ) : (
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                {list.map((c) => (
+                  <div key={c.id} className="rounded-xl border border-slate-200 p-4 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-forest-950">{c.title}</p>
+                        <p className="text-slate-500">
+                          {c.locality}, {c.city} • {c.connector_type} • {c.power_kw} kW
+                        </p>
+                      </div>
+                      <Badge tone={c.is_available ? 'solar' : 'slate'}>
+                        ₹{c.price_per_kwh_inr}/kWh
+                      </Badge>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button size="sm" onClick={() => handleBookQuick(c.id)}>
+                        Book Slot
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={c.is_favorite ? 'secondary' : 'outline'}
+                        onClick={() => handleToggleFavorite(c.id)}
+                      >
+                        <Heart className="h-3.5 w-3.5" />{' '}
+                        {c.is_favorite ? 'Favourited' : 'Save Favourite'}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        );
+      }
+
+      case 'interactive-charging-map':
+        return (
+          <Card className="p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-bold text-forest-950">
+                  Interactive Charging Map
+                </h2>
+                <p className="text-xs text-slate-600">
+                  View live verified solar-powered charging pins and reserve time slots.
+                </p>
+              </div>
+              <Button onClick={() => navigate('/ev-charging')}>
+                <MapPin className="h-4 w-4" /> Open Full Interactive Charger Map
+              </Button>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+              {data.nearby_chargers.map((c) => (
+                <div key={c.id} className="rounded-xl border border-slate-200 p-3">
+                  <p className="font-bold text-forest-950">{c.title}</p>
+                  <p className="mt-0.5 text-slate-500">
+                    ({c.latitude.toFixed(4)}, {c.longitude.toFixed(4)}) • {c.connector_type}
+                  </p>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${c.latitude},${c.longitude}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 inline-block font-semibold text-forest-800 hover:underline"
+                  >
+                    Open Pin in Google Maps →
+                  </a>
+                </div>
+              ))}
+            </div>
+          </Card>
+        );
+
+      case 'scan-qr-code':
+        return (
+          <Card>
+            <div className="flex items-center gap-2">
+              <QrCode className="h-5 w-5 text-forest-800" />
+              <h2 className="font-display text-lg font-bold text-forest-950">Scan Station QR Code</h2>
+            </div>
+            <p className="mt-1 text-xs text-slate-600">
+              Enter or scan the QR token printed on a SolarConnect host station standee (e.g.{' '}
+              <code>SC-EV-IND001</code>).
+            </p>
+            <form onSubmit={handleQrLookup} className="mt-4 flex flex-wrap gap-2">
+              <input
+                type="text"
+                required
+                value={qrInput}
+                onChange={(e) => setQrInput(e.target.value)}
+                placeholder="Enter QR token..."
+                className="w-64 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+              <Button type="submit">Verify Charger QR</Button>
+            </form>
+            {qrResult && (
+              <div className="mt-4 rounded-xl bg-forest-50 p-3 text-xs font-semibold text-forest-950">
+                {qrResult}
+              </div>
+            )}
+          </Card>
+        );
+
+      case 'my-bookings':
+      case 'active-charging-session':
+      case 'charging-history': {
+        const filtered =
+          section === 'active-charging-session'
+            ? data.bookings.filter((b) => b.status === 'active' || b.status === 'confirmed')
+            : section === 'charging-history'
+              ? data.bookings.filter((b) => b.status === 'completed')
+              : data.bookings;
+
+        return (
+          <Card>
+            <h2 className="font-display text-lg font-bold text-forest-950">{currentNav.label}</h2>
+            {filtered.length === 0 ? (
+              <div className="mt-4">
+                <DashboardEmptyState
+                  title={`No ${currentNav.label.toLowerCase()} found`}
+                  description="Reserve a charging slot from Find Nearby Chargers to view booking confirmations and sessions."
+                />
+              </div>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {filtered.map((b) => (
+                  <div key={b.id} className="rounded-xl border border-slate-200 p-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-forest-950">{b.charger_title}</p>
+                        <p className="text-slate-500">
+                          {b.booking_date} • {b.time_slot} • {b.estimated_kwh} kWh est. • ₹
+                          {b.gross_amount_inr}
+                        </p>
+                        {b.revealed_address && (
+                          <p className="mt-1 font-semibold text-forest-800">
+                            Station Address: {b.revealed_address}
+                          </p>
+                        )}
+                      </div>
+                      <Badge tone={b.payment_status === 'paid' ? 'solar' : 'amber'}>
+                        {b.status} • {b.payment_status}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        );
+      }
+
+      case 'payments-and-receipts':
+        return (
+          <Card>
+            <h2 className="font-display text-lg font-bold text-forest-950">Payments &amp; Receipts</h2>
+            {data.receipts.length === 0 ? (
+              <div className="mt-4">
+                <DashboardEmptyState
+                  title="No payment receipts yet"
+                  description="HMAC-verified EV charging receipts appear here once checkout completes."
+                />
+              </div>
+            ) : (
+              <div className="mt-4 space-y-2.5 text-xs">
+                {data.receipts.map((r) => (
+                  <div key={r.id} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
+                    <div>
+                      <p className="font-mono font-bold text-forest-950">{r.receipt_number}</p>
+                      <p className="text-slate-500">Amount: ₹{r.amount_inr}</p>
+                    </div>
+                    <Badge tone="solar">{r.status}</Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        );
+
+      case 'my-ev-profile':
+        return (
+          <div className="grid gap-6 lg:grid-cols-12">
+            <Card className="lg:col-span-5">
+              <h2 className="font-display text-lg font-bold text-forest-950">Add Electric Vehicle</h2>
+              <form onSubmit={handleAddVehicle} className="mt-4 space-y-3 text-xs">
+                <input
+                  type="text"
+                  required
+                  value={make}
+                  onChange={(e) => setMake(e.target.value)}
+                  placeholder="Make (e.g., Tata, Ather, MG)"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                />
+                <input
+                  type="text"
+                  required
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  placeholder="Model (e.g., Nexon EV Max)"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <select
+                    value={evConnector}
+                    onChange={(e) => setEvConnector(e.target.value)}
+                    className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  >
+                    <option value="CCS2">CCS2</option>
+                    <option value="Type 2">Type 2</option>
+                    <option value="Bharat AC-001">Bharat AC-001</option>
+                  </select>
+                  <input
+                    type="number"
+                    step="0.5"
+                    value={batteryKwh}
+                    onChange={(e) => setBatteryKwh(Number(e.target.value))}
+                    className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={regNo}
+                  onChange={(e) => setRegNo(e.target.value)}
+                  placeholder="Registration No (optional)"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                />
+                <Button type="submit">Save EV Profile</Button>
+              </form>
+            </Card>
+            <Card className="lg:col-span-7">
+              <h2 className="font-display text-lg font-bold text-forest-950">
+                My Electric Vehicles ({data.vehicles.length})
+              </h2>
+              {data.vehicles.length === 0 ? (
+                <div className="mt-4">
+                  <DashboardEmptyState
+                    title="No EV added yet"
+                    description="Register your EV battery capacity & connector to filter compatible chargers."
+                  />
+                </div>
+              ) : (
+                <div className="mt-4 space-y-2.5 text-xs">
+                  {data.vehicles.map((v) => (
+                    <div key={v.id} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
+                      <div>
+                        <p className="font-bold text-forest-950">
+                          {v.make} {v.model}
+                        </p>
+                        <p className="text-slate-500">
+                          {v.connector_type} • {v.battery_kwh} kWh {v.registration_no ? `• ${v.registration_no}` : ''}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          await dashboardApi.deleteEvVehicle(v.id);
+                          void loadData();
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+        );
+
+      case 'reviews':
+        return (
+          <Card>
+            <div className="flex items-center gap-2">
+              <Star className="h-5 w-5 text-forest-800" />
+              <h2 className="font-display text-lg font-bold text-forest-950">Station Reviews</h2>
+            </div>
+            <p className="mt-2 text-xs text-slate-600">
+              Completed charging sessions allow you to rate host cleanliness, uptime, and signage accuracy.
+            </p>
+          </Card>
+        );
+
+      case 'support':
+        return <WorkspaceSupportSection roleScope="ev_owner" />;
+
+      case 'settings':
+        return <WorkspaceSettingsSection />;
+
+      default:
+        return (
+          <div className="space-y-6">
+            <QuickActionPanel actions={config.quickActions} />
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <StatCard
+                label="Nearby Chargers"
+                value={`${s.nearby_chargers_count}`}
+                hint={`${s.favorite_count} saved favourites`}
+                icon={<Zap className="h-5 w-5" />}
+              />
+              <StatCard
+                label="Upcoming Bookings"
+                value={`${s.upcoming_bookings}`}
+                hint={`${s.active_sessions} active session`}
+                icon={<CalendarCheck className="h-5 w-5" />}
+              />
+              <StatCard
+                label="Energy Charged"
+                value={`${s.total_kwh_charged} kWh`}
+                hint={`${s.completed_sessions} completed sessions`}
+                icon={<BatteryCharging className="h-5 w-5" />}
+              />
+              <StatCard
+                label="Charging Spend"
+                value={`₹${s.total_spent_inr.toLocaleString('en-IN')}`}
+                hint={`${data.vehicles.length} registered EV(s)`}
+                icon={<Receipt className="h-5 w-5" />}
+              />
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-12">
+              <Card className="lg:col-span-7">
+                <h2 className="font-display text-lg font-bold text-forest-950">
+                  Monthly EV Charging Energy (kWh)
+                </h2>
+                <div className="mt-4 h-56 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.charging_series}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                      <YAxis tick={{ fontSize: 12 }} />
+                      <Tooltip />
+                      <Bar dataKey="kwh" fill="#0d3b2e" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </Card>
+
+              <Card className="lg:col-span-5">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-lg font-bold text-forest-950">My EV &amp; Need SOS?</h2>
+                  <Car className="h-4 w-4 text-forest-700" />
+                </div>
+                <div className="mt-3 space-y-2.5 text-xs">
+                  {data.vehicles.map((v) => (
+                    <div key={v.id} className="rounded-xl bg-forest-50 p-3">
+                      <p className="font-bold text-forest-950">
+                        {v.make} {v.model}
+                      </p>
+                      <p className="text-slate-600">
+                        {v.connector_type} • {v.battery_kwh} kWh
+                      </p>
+                    </div>
+                  ))}
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                    <p className="font-bold text-amber-950">Stranded on the road?</p>
+                    <p className="mt-0.5 text-amber-900">
+                      Request nearby mobile EV roadside rescue technicians in seconds.
+                    </p>
+                    <Button size="sm" variant="secondary" className="mt-2" onClick={() => navigate('/ev-rescue')}>
+                      Open EV Rescue SOS
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            </div>
+          </div>
+        );
+    }
+  };
+
+  return (
+    <DashboardLayout
+      role="ev_owner"
+      title="EV Owner Workspace"
+      subtitle="Find nearby verified solar chargers, scan QR standees, manage bookings & EV profile"
+      sectionLabel={currentNav.label}
+      badges={{ notifications: data?.summary.unread_notifications ?? 0 }}
+    >
+      {feedback && (
+        <div className="mb-4 flex items-center gap-2 rounded-xl bg-forest-50 px-4 py-2.5 text-sm font-medium text-forest-900">
+          <CheckCircle2 className="h-4 w-4 text-forest-700" /> {feedback}
+        </div>
+      )}
+      {renderSection()}
+    </DashboardLayout>
+  );
+};

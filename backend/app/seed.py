@@ -9,6 +9,15 @@ from app.models.ecosystem import InstallationProject, SolarCollective, VendorPro
 from app.models.ev import ChargerBooking, EVCharger
 from app.models.rescue import EVServiceCategory, ServiceAgentDocument, ServiceAgentProfile
 from app.models.user import User, UserRole
+from app.models.workspace import (
+    AuditLog,
+    EVOwnerVehicle,
+    FavoriteCharger,
+    PlatformConfig,
+    PlatformNotification,
+    SupportTicket,
+    VendorCatalogItem,
+)
 
 DEMO_ACCOUNTS = [
     {
@@ -19,7 +28,18 @@ DEMO_ACCOUNTS = [
         "city": "Bengaluru",
         "state": "Karnataka",
         "primary_role": UserRole.CUSTOMER.value,
-        "roles": [UserRole.CUSTOMER.value],
+        "roles": [UserRole.CUSTOMER.value, UserRole.EV_OWNER.value],
+        "is_verified": True,
+    },
+    {
+        "full_name": "Neha Kulkarni",
+        "email": "evowner@solarconnect.demo",
+        "password": "SolarDemo@123",
+        "phone": "+91-98450-11009",
+        "city": "Bengaluru",
+        "state": "Karnataka",
+        "primary_role": UserRole.EV_OWNER.value,
+        "roles": [UserRole.EV_OWNER.value],
         "is_verified": True,
     },
     {
@@ -174,6 +194,8 @@ def seed_demo_data(db: Session) -> None:
             )
             db.add(user)
             db.flush()
+        elif account["email"] == "customer@solarconnect.demo" and UserRole.EV_OWNER.value not in (user.roles or []):
+            user.roles = list(user.roles or []) + [UserRole.EV_OWNER.value]
 
         expert_meta = DEMO_EXPERT_PROFILES.get(account["email"])
         if expert_meta:
@@ -512,6 +534,133 @@ def seed_demo_data(db: Session) -> None:
                 file_url="/api/v1/rescue/media/pending-id.png",
                 status="pending",
             )
+        )
+
+    # Seed vendor catalog items, EV owner vehicle & favorite, notifications, audit logs & platform configs
+    vp_seeded = db.scalar(select(VendorProfile))
+    if vp_seeded and not db.scalar(select(VendorCatalogItem).where(VendorCatalogItem.vendor_id == vp_seeded.id)):
+        db.add_all(
+            [
+                VendorCatalogItem(
+                    vendor_id=vp_seeded.id,
+                    item_type="product",
+                    name="Waaree Mono-PERC 540Wp Bifacial Panel",
+                    brand="Waaree",
+                    capacity_kw=0.54,
+                    price_inr=16800.0,
+                    warranty_years=25,
+                    specs_summary="21.4% module efficiency, PID resistant, 144 half-cut cells",
+                ),
+                VendorCatalogItem(
+                    vendor_id=vp_seeded.id,
+                    item_type="package",
+                    name="3 kW PM Surya Ghar Residential Turnkey Kit",
+                    brand="Tata Power Solar + Growatt",
+                    capacity_kw=3.0,
+                    price_inr=160500.0,
+                    warranty_years=25,
+                    specs_summary="Includes Elevated GI structure, net-metering filing & 5-yr maintenance",
+                ),
+                VendorCatalogItem(
+                    vendor_id=vp_seeded.id,
+                    item_type="package",
+                    name="5 kW Solar + EV Charger Home Combo",
+                    brand="Adani TOPCon + ABB Type-2",
+                    capacity_kw=5.0,
+                    price_inr=274000.0,
+                    warranty_years=25,
+                    specs_summary="Turnkey 5 kW array bundled with 7.4 kW smart wallbox",
+                ),
+            ]
+        )
+
+    ev_owner_user = db.scalar(select(User).where(User.email == "evowner@solarconnect.demo"))
+    if ev_owner_user and not db.scalar(select(EVOwnerVehicle).where(EVOwnerVehicle.user_id == ev_owner_user.id)):
+        db.add(
+            EVOwnerVehicle(
+                user_id=ev_owner_user.id,
+                make="Tata",
+                model="Nexon EV Max",
+                vehicle_type="Electric Car",
+                connector_type="CCS2",
+                battery_kwh=40.5,
+                registration_no="KA-01-EV-4050",
+            )
+        )
+        first_ch = db.scalar(select(EVCharger))
+        if first_ch:
+            db.add(FavoriteCharger(user_id=ev_owner_user.id, charger_id=first_ch.id))
+
+    if customer and not db.scalar(select(PlatformNotification).where(PlatformNotification.user_id == customer.id)):
+        notif_seeds = [
+            (customer.id, "customer", "Installation reached Stage 6", "Elevated GI mounting fabrication is scheduled for your 3.24 kW array.", "installation", "/dashboard/homeowner/installation-tracker"),
+            (customer.id, "customer", "PM Surya Ghar eligibility verified", "Up to ₹78,000 subsidy available for your residential grid-tie plan.", "scheme", "/dashboard/homeowner/government-schemes"),
+        ]
+        if vendor_user:
+            notif_seeds.append((vendor_user.id, "vendor", "MNRE Profile Verified", "Your Kaveri Solar Systems listing is live in the Solar Marketplace.", "verification", "/dashboard/vendor/verification-status"))
+        if host:
+            notif_seeds.append((host.id, "ev_host", "Charging Session Paid", "Completed Type-2 session at Indiranagar 100ft Rd credited ₹212.40 net.", "earnings", "/dashboard/ev-host/earnings-dashboard"))
+        if ev_owner_user:
+            notif_seeds.append((ev_owner_user.id, "ev_owner", "2 Fast Chargers Nearby", "Indiranagar 100ft Rd (Type 2) and Koramangala CCS2 Hub are online.", "charger", "/dashboard/ev-owner/find-nearby-chargers"))
+        admin_user = db.scalar(select(User).where(User.email == "admin@solarconnect.demo"))
+        if admin_user:
+            notif_seeds.append((admin_user.id, "admin", "1 Rescue Technician Pending Verification", "Suresh Kumar uploaded government ID awaiting review.", "governance", "/dashboard/admin/vendor-verification"))
+        for uid, scope, title, msg, cat, url in notif_seeds:
+            db.add(
+                PlatformNotification(
+                    user_id=uid,
+                    role_scope=scope,
+                    title=title,
+                    message=msg,
+                    category=cat,
+                    action_url=url,
+                )
+            )
+
+    if not db.scalar(select(SupportTicket)) and host:
+        db.add(
+            SupportTicket(
+                user_id=host.id,
+                role_scope="ev_host",
+                subject="QR Standee Dispatch Inquiry",
+                message="Requesting weatherproof anodized QR standee for Indiranagar carport station.",
+                status="open",
+            )
+        )
+
+    if not db.scalar(select(AuditLog)):
+        db.add(
+            AuditLog(
+                actor_email="admin@solarconnect.demo",
+                action="platform.initialized",
+                target_type="system",
+                target_id="solarconnect-v2",
+                details={"workspaces": 6, "rbac": "enforced"},
+            )
+        )
+
+    if not db.scalar(select(PlatformConfig)):
+        db.add_all(
+            [
+                PlatformConfig(
+                    config_key="ai_settings",
+                    value_json={
+                        "rooftop_model": "SolarSaathi-Vision-v2",
+                        "shading_tolerance_pct": 12,
+                        "advisor_auto_subsidy": True,
+                        "anomaly_alert_threshold_pct": 18,
+                    },
+                ),
+                PlatformConfig(
+                    config_key="platform_settings",
+                    value_json={
+                        "ev_commission_pct": 10.0,
+                        "rescue_commission_pct": 15.0,
+                        "maintenance_mode": False,
+                        "support_email": "support@solarconnect.in",
+                    },
+                ),
+            ]
         )
 
     db.commit()

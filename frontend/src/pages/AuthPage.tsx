@@ -4,6 +4,7 @@ import { KeyRound, ShieldCheck, Sparkles, SunMedium, UserPlus } from 'lucide-rea
 import { useAuth } from '../contexts/AuthContext';
 import { ApiError } from '../services/apiClient';
 import type { User, UserRole } from '../types';
+import { resolveDefaultDashboardPath } from '../config/dashboardNav';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Badge, Button, Card } from '../components/ui/Primitives';
 
@@ -19,7 +20,14 @@ const DEMO_USERS: Array<{
     email: 'customer@solarconnect.demo',
     password: 'SolarDemo@123',
     role: 'customer',
-    desc: 'Saved 3D designs, ROI reports, consultations & EV bookings',
+    desc: 'Saved 3D designs, ROI reports, consultations & multi-role switch',
+  },
+  {
+    label: 'EV Owner Workspace',
+    email: 'evowner@solarconnect.demo',
+    password: 'SolarDemo@123',
+    role: 'ev_owner',
+    desc: 'Charger discovery map, QR scan, sessions, receipts & EV profile',
   },
   {
     label: 'Private EV Charger Host',
@@ -59,20 +67,14 @@ const DEMO_USERS: Array<{
 ];
 
 function resolveDashboardPath(user: User): string {
-  switch (user.primary_role) {
-    case 'ev_host':
-      return '/dashboard/ev-host';
-    case 'expert':
-      return '/dashboard/expert';
-    case 'vendor':
-      return '/dashboard/vendor';
-    case 'rescue_agent':
-      return '/dashboard/rescue-agent';
-    case 'admin':
-      return '/dashboard/admin';
-    default:
-      return '/dashboard';
+  if (user.roles && user.roles.length > 1) {
+    const savedRole = localStorage.getItem(`solarconnect_last_role_${user.id}`) as UserRole | null;
+    if (savedRole && user.roles.includes(savedRole)) {
+      return resolveDefaultDashboardPath(savedRole);
+    }
+    return '/workspaces';
   }
+  return resolveDefaultDashboardPath(user.primary_role);
 }
 
 export const AuthPage: React.FC = () => {
@@ -212,6 +214,7 @@ export const AuthPage: React.FC = () => {
                       className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-forest-700 focus:outline-none"
                     >
                       <option value="customer">Homeowner / EV Driver</option>
+                      <option value="ev_owner">EV Owner</option>
                       <option value="ev_host">Private EV Charger Host</option>
                       <option value="rescue_agent">EV Rescue Service Agent</option>
                       <option value="expert">Solar Energy Consultant</option>

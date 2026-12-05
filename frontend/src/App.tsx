@@ -17,10 +17,13 @@ import { SchemesPage } from './pages/SchemesPage';
 import { CommunityPage } from './pages/CommunityPage';
 import { CustomerDashboardPage } from './pages/dashboards/CustomerDashboardPage';
 import { EVHostDashboardPage } from './pages/dashboards/EVHostDashboardPage';
+import { EVOwnerDashboardPage } from './pages/dashboards/EVOwnerDashboardPage';
 import { ExpertDashboardPage } from './pages/dashboards/ExpertDashboardPage';
 import { VendorDashboardPage } from './pages/dashboards/VendorDashboardPage';
 import { RescueAgentDashboardPage } from './pages/dashboards/RescueAgentDashboardPage';
 import { AdminDashboardPage } from './pages/dashboards/AdminDashboardPage';
+import { WorkspaceSelectPage } from './pages/WorkspaceSelectPage';
+import { UnauthorizedPage } from './pages/UnauthorizedPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -45,7 +48,7 @@ const ProtectedRoute: React.FC<{ roles?: UserRole[]; children: React.ReactNode }
   }
   if (!user) return <Navigate to="/auth" replace />;
   if (roles && !roles.some((r) => hasRole(r))) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/unauthorized" replace />;
   }
   return <>{children}</>;
 };
@@ -67,11 +70,30 @@ export const AppRoutes: React.FC = () => (
     <Route path="/schemes" element={<SchemesPage />} />
     <Route path="/community" element={<CommunityPage />} />
 
-    {/* Separate Role Dashboards */}
+    {/* Multi-Role Workspace Selector & RBAC Unauthorized */}
+    <Route
+      path="/workspaces"
+      element={
+        <ProtectedRoute>
+          <WorkspaceSelectPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route path="/unauthorized" element={<UnauthorizedPage />} />
+
+    {/* Separate Role Dashboards (6 Primary Workspaces + Rescue Technician) */}
     <Route
       path="/dashboard"
       element={
-        <ProtectedRoute>
+        <ProtectedRoute roles={['customer']}>
+          <CustomerDashboardPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/dashboard/homeowner/:section"
+      element={
+        <ProtectedRoute roles={['customer']}>
           <CustomerDashboardPage />
         </ProtectedRoute>
       }
@@ -85,6 +107,30 @@ export const AppRoutes: React.FC = () => (
       }
     />
     <Route
+      path="/dashboard/ev-host/:section"
+      element={
+        <ProtectedRoute roles={['ev_host']}>
+          <EVHostDashboardPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/dashboard/ev-owner"
+      element={
+        <ProtectedRoute roles={['ev_owner']}>
+          <EVOwnerDashboardPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/dashboard/ev-owner/:section"
+      element={
+        <ProtectedRoute roles={['ev_owner']}>
+          <EVOwnerDashboardPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
       path="/dashboard/expert"
       element={
         <ProtectedRoute roles={['expert']}>
@@ -93,7 +139,23 @@ export const AppRoutes: React.FC = () => (
       }
     />
     <Route
+      path="/dashboard/expert/:section"
+      element={
+        <ProtectedRoute roles={['expert']}>
+          <ExpertDashboardPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
       path="/dashboard/vendor"
+      element={
+        <ProtectedRoute roles={['vendor']}>
+          <VendorDashboardPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/dashboard/vendor/:section"
       element={
         <ProtectedRoute roles={['vendor']}>
           <VendorDashboardPage />
@@ -110,6 +172,14 @@ export const AppRoutes: React.FC = () => (
     />
     <Route
       path="/dashboard/admin"
+      element={
+        <ProtectedRoute roles={['admin']}>
+          <AdminDashboardPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/dashboard/admin/:section"
       element={
         <ProtectedRoute roles={['admin']}>
           <AdminDashboardPage />

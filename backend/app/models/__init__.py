@@ -25,6 +25,15 @@ from app.models.rescue import (
 from app.models.rooftop import PropertyProfile, SolarDesign
 from app.models.solar import SolarCalculation
 from app.models.user import RefreshToken, User, UserRole
+from app.models.workspace import (
+    AuditLog,
+    EVOwnerVehicle,
+    FavoriteCharger,
+    PlatformConfig,
+    PlatformNotification,
+    SupportTicket,
+    VendorCatalogItem,
+)
 
 __all__ = [
     "Base",
@@ -57,4 +66,11 @@ __all__ = [
     "EVServiceMessage",
     "EVServiceReview",
     "EVServiceDispute",
+    "PlatformNotification",
+    "AuditLog",
+    "VendorCatalogItem",
+    "EVOwnerVehicle",
+    "FavoriteCharger",
+    "SupportTicket",
+    "PlatformConfig",
 ]
