@@ -5,7 +5,6 @@ import 'leaflet/dist/leaflet.css';
 import { AnimatePresence, motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  Building2,
   CheckCircle2,
   Copy,
   CreditCard,
@@ -21,24 +20,21 @@ import {
   QrCode,
   Search,
   ShieldCheck,
-  Smartphone,
   X,
   Zap,
 } from 'lucide-react';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Footer } from '../components/layout/Footer';
+import {
+  BookingPaymentGatewayModal,
+  type CheckoutFlowMode,
+} from '../components/ev/BookingPaymentGatewayModal';
 import { QrCameraScanner } from '../components/ev/QrCameraScanner';
 import { Badge, Button, Card, Input, Select, StatCard } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
 import { evApi, FALLBACK_CHARGERS } from '../services/evApi';
 import { buildHostPaymentAccount, extractQrTokenFromScan } from '../utils/evPaymentAccount';
-import type {
-  ChargerBooking,
-  ConnectorType,
-  EVCharger,
-  PaymentOrder,
-  PaymentReceipt,
-} from '../types/ev';
+import type { ChargerBooking, ConnectorType, EVCharger } from '../types/ev';
 
 function buildGoogleMapsDirectionsUrl(
   destLat: number,
@@ -100,16 +96,7 @@ export const EVChargingPage: React.FC = () => {
 
   // Payment Gateway Checkout state
   const [checkoutBooking, setCheckoutBooking] = useState<ChargerBooking | null>(null);
-  const [checkoutOrder, setCheckoutOrder] = useState<PaymentOrder | null>(null);
-  const [checkoutReceipt, setCheckoutReceipt] = useState<PaymentReceipt | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card' | 'netbanking'>('upi');
-  const [upiId, setUpiId] = useState('evdriver@okaxis');
-  const [cardNumber, setCardNumber] = useState('4532 8910 3412 8842');
-  const [cardExpiry, setCardExpiry] = useState('09/29');
-  const [cardCvv, setCardCvv] = useState('842');
-  const [selectedBank, setSelectedBank] = useState('HDFC Bank');
-  const [processingPayment, setProcessingPayment] = useState(false);
-  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [checkoutMode, setCheckoutMode] = useState<CheckoutFlowMode>('gateway');
 
   useEffect(() => {
     evApi
@@ -228,25 +215,24 @@ export const EVChargingPage: React.FC = () => {
     );
   };
 
-  const handleOpenCheckout = async (booking: ChargerBooking) => {
+  const handleOpenCheckout = (booking: ChargerBooking, mode: CheckoutFlowMode = 'gateway') => {
+    setCheckoutMode(mode);
     setCheckoutBooking(booking);
-    setCheckoutReceipt(null);
-    setCheckoutError(null);
-    setCheckoutOrder(null);
-    try {
-      const order = await evApi.createPaymentOrder(booking.id);
-      setCheckoutOrder(order);
-    } catch (err) {
-      setCheckoutError(err instanceof Error ? err.message : 'Unable to initialize payment order.');
-    }
   };
 
   const handleBookCharger = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCharger) return;
     if (!user) {
-      navigate('/auth');
-      return;
+      try {
+        await login({
+          email: 'evowner@solarconnect.demo',
+          password: 'SolarDemo@123',
+        });
+      } catch {
+        navigate('/auth');
+        return;
+      }
     }
     setSubmitting(true);
     try {
@@ -259,42 +245,14 @@ export const EVChargingPage: React.FC = () => {
       });
       setMyBookings((prev) => [booking, ...prev]);
       setSelectedCharger(null);
-      setFeedback(`Slot reserved for "${booking.charger_title}". Complete checkout to confirm.`);
-      await handleOpenCheckout(booking);
+      setFeedback(
+        `Slot held (UNPAID) for "${booking.charger_title}". Pay via Gateway, Scan QR, or Show Your QR below to confirm.`,
+      );
+      handleOpenCheckout(booking, 'gateway');
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Unable to book charger.');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleConfirmGatewayPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!checkoutBooking) return;
-    setProcessingPayment(true);
-    setCheckoutError(null);
-    try {
-      const order = checkoutOrder ?? (await evApi.createPaymentOrder(checkoutBooking.id));
-      setCheckoutOrder(order);
-      const receipt = await evApi.verifyPayment({
-        order_id: order.order_id,
-        payment_id: order.sandbox_payment_id,
-        signature: order.sandbox_signature,
-      });
-      setCheckoutReceipt(receipt);
-      setMyBookings((prev) =>
-        prev.map((b) =>
-          b.id === checkoutBooking.id ? { ...b, payment_status: 'paid' } : b,
-        ),
-      );
-      setCheckoutBooking((prev) => (prev ? { ...prev, payment_status: 'paid' } : prev));
-      setFeedback(`Payment verified! Receipt ${receipt.receipt_number} (₹${receipt.amount_inr}).`);
-    } catch (err) {
-      setCheckoutError(
-        err instanceof Error ? err.message : 'Could not verify gateway transaction right now.',
-      );
-    } finally {
-      setProcessingPayment(false);
     }
   };
 
@@ -727,8 +685,10 @@ export const EVChargingPage: React.FC = () => {
                         <Badge tone={b.status === 'completed' ? 'solar' : 'forest'}>
                           {b.status}
                         </Badge>
-                        <Badge tone={b.payment_status === 'paid' ? 'solar' : 'amber'}>
-                          {b.payment_status}
+                        <Badge tone={b.payment_status === 'paid' ? 'solar' : 'rose'}>
+                          {b.payment_status === 'paid'
+                            ? 'Paid • Verified'
+                            : 'Payment Pending (Unpaid)'}
                         </Badge>
                       </div>
                       <p className="mt-1 text-xs text-slate-600">
@@ -762,8 +722,31 @@ export const EVChargingPage: React.FC = () => {
                         );
                       })()}
                       {b.payment_status === 'unpaid' && b.status !== 'cancelled' && (
-                        <Button size="sm" variant="secondary" onClick={() => handleOpenCheckout(b)}>
-                          <CreditCard className="h-3.5 w-3.5" /> Pay ₹{b.gross_amount_inr}
+                        <>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => handleOpenCheckout(b, 'gateway')}
+                          >
+                            <CreditCard className="h-3.5 w-3.5" /> Pay Gateway ₹
+                            {b.gross_amount_inr}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleOpenCheckout(b, 'scan_qr')}
+                          >
+                            <QrCode className="h-3.5 w-3.5" /> Scan / Show QR
+                          </Button>
+                        </>
+                      )}
+                      {b.payment_status === 'paid' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleOpenCheckout(b, 'show_qr')}
+                        >
+                          <QrCode className="h-3.5 w-3.5" /> Show QR Pass
                         </Button>
                       )}
                     </div>
@@ -898,11 +881,11 @@ export const EVChargingPage: React.FC = () => {
                   Cancel
                 </Button>
                 <Button type="submit" disabled={submitting}>
-                  {user
-                    ? submitting
-                      ? 'Creating Slot Order...'
-                      : 'Reserve & Proceed to Payment'
-                    : 'Sign in to Book'}
+                  {submitting
+                    ? 'Holding Slot...'
+                    : user
+                      ? 'Reserve & Choose Payment / QR'
+                      : 'Reserve & Pay / Scan QR (Demo Driver)'}
                 </Button>
               </div>
             </form>
@@ -912,305 +895,42 @@ export const EVChargingPage: React.FC = () => {
       )}
       </AnimatePresence>
 
-      {/* Payment Gateway Checkout Modal */}
-      <AnimatePresence>
-      {checkoutBooking && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            className="w-full max-w-lg"
-          >
-            <Card className="w-full shadow-elevated">
-              <div className="flex items-start justify-between border-b border-slate-100 pb-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Badge tone="solar">SolarConnect Pay Gateway</Badge>
-                    <Badge tone="forest">Sandbox Mode</Badge>
-                  </div>
-                  <h2 className="mt-2 font-display text-xl font-bold text-forest-950">
-                    {checkoutReceipt ? 'Slot Confirmed & Payment Verified' : 'Complete Slot Payment'}
-                  </h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {checkoutBooking.charger_title} • {checkoutBooking.booking_date} (
-                    {checkoutBooking.time_slot})
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setCheckoutBooking(null)}
-                  className="rounded-lg p-1 text-slate-400"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              {checkoutReceipt ? (
-                <div className="mt-5 space-y-4">
-                  <div className="rounded-2xl border border-forest-900/20 bg-forest-50/70 p-4 text-xs">
-                    <div className="flex items-center gap-2 font-bold text-forest-950">
-                      <CheckCircle2 className="h-4 w-4 text-[#FFC857]" />
-                      Payment Verified via HMAC-SHA256 Gateway
-                    </div>
-                    <div className="mt-3 grid grid-cols-2 gap-3">
-                      <div>
-                        <p className="text-slate-500">Receipt No</p>
-                        <p className="font-mono font-bold text-forest-950">
-                          {checkoutReceipt.receipt_number}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-slate-500">Amount Paid</p>
-                        <p className="font-mono font-bold tabular-metric text-forest-950">
-                          ₹{checkoutReceipt.amount_inr}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-slate-500">Order ID</p>
-                        <p className="font-mono text-[11px] text-slate-600">
-                          {checkoutReceipt.order_id}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-slate-500">Payment Ref</p>
-                        <p className="font-mono text-[11px] text-slate-600">
-                          {checkoutReceipt.payment_id}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap justify-between gap-2">
-                    {(() => {
-                      const ch = chargers.find((c) => c.id === checkoutBooking.charger_id);
-                      if (!ch) return <span />;
-                      return (
-                        <a
-                          href={buildGoogleMapsDirectionsUrl(ch.latitude, ch.longitude, userCoords)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFC857] px-4 py-2 text-xs font-bold text-[#0B0D11] transition hover:brightness-95"
-                        >
-                          <Navigation className="h-3.5 w-3.5" /> Navigate on Google Maps
-                        </a>
-                      );
-                    })()}
-                    <Button onClick={() => setCheckoutBooking(null)}>Done</Button>
-                  </div>
-                </div>
-              ) : (
-                <form onSubmit={handleConfirmGatewayPayment} className="mt-4 space-y-4">
-                  <div className="flex items-center justify-between rounded-xl bg-forest-50 p-3.5 text-xs">
-                    <div>
-                      <p className="font-semibold text-forest-950">Payable Amount</p>
-                      <p className="text-[11px] text-slate-500">
-                        {checkoutBooking.estimated_kwh} kWh • {checkoutBooking.duration_hours} hrs •{' '}
-                        {checkoutOrder ? `Order ${checkoutOrder.order_id}` : 'Generating order...'}
-                      </p>
-                    </div>
-                    <span className="font-mono text-2xl font-bold tabular-metric text-forest-950">
-                      ₹{checkoutBooking.gross_amount_inr}
-                    </span>
-                  </div>
-
-                  {(() => {
-                    const matched = chargers.find((c) => c.id === checkoutBooking.charger_id);
-                    const hostAccount = buildHostPaymentAccount(
-                      matched ?? {
-                        host_id: checkoutBooking.host_id,
-                        host_name: checkoutBooking.host_name,
-                        qr_token: `SC-EV-${checkoutBooking.charger_id.slice(-6).toUpperCase()}`,
-                        locality: checkoutBooking.locality,
-                        city: 'Bengaluru',
-                      },
-                    );
-                    return (
-                      <div className="rounded-xl border border-[#FFC857]/35 bg-forest-50/60 p-3 text-xs">
-                        <div className="flex items-center justify-between">
-                          <span className="flex items-center gap-1.5 font-bold text-forest-950">
-                            <Landmark className="h-3.5 w-3.5 text-[#FFC857]" /> Crediting Host Account
-                          </span>
-                          <span className="font-mono text-[11px] text-slate-500">
-                            IFSC {hostAccount.ifscCode}
-                          </span>
-                        </div>
-                        <p className="mt-1 font-semibold text-forest-900">
-                          {hostAccount.accountHolder} •{' '}
-                          <span className="font-mono text-[11px]">{hostAccount.upiId}</span>
-                        </p>
-                        <p className="font-mono text-[11px] text-slate-500">
-                          Settlement Acct: {hostAccount.settlementAccountNo} ({hostAccount.bankName})
-                        </p>
-                      </div>
-                    );
-                  })()}
-
-                  <div className="grid grid-cols-3 gap-2 text-xs">
-                    {[
-                      { id: 'upi' as const, label: 'UPI / QR', icon: <Smartphone className="h-3.5 w-3.5" /> },
-                      { id: 'card' as const, label: 'Card', icon: <CreditCard className="h-3.5 w-3.5" /> },
-                      { id: 'netbanking' as const, label: 'NetBanking', icon: <Building2 className="h-3.5 w-3.5" /> },
-                    ].map((method) => (
-                      <button
-                        key={method.id}
-                        type="button"
-                        onClick={() => setPaymentMethod(method.id)}
-                        className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 font-semibold transition ${
-                          paymentMethod === method.id
-                            ? 'border-[#FFC857] bg-[#FFC857] text-[#0B0D11]'
-                            : 'border-slate-200 text-slate-600 hover:bg-forest-50'
-                        }`}
-                      >
-                        {method.icon} {method.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {paymentMethod === 'upi' && (
-                    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 p-3.5">
-                      <div className="rounded-lg bg-white p-2">
-                        {(() => {
-                          const matched = chargers.find((c) => c.id === checkoutBooking.charger_id);
-                          const acct = buildHostPaymentAccount(
-                            matched ?? {
-                              host_id: checkoutBooking.host_id,
-                              host_name: checkoutBooking.host_name,
-                              qr_token: 'SC-EV-DIRECT',
-                              locality: checkoutBooking.locality,
-                              city: 'Bengaluru',
-                            },
-                          );
-                          return (
-                            <QRCodeSVG
-                              value={acct.buildUpiUri(
-                                checkoutBooking.gross_amount_inr,
-                                checkoutBooking.id,
-                              )}
-                              size={88}
-                            />
-                          );
-                        })()}
-                      </div>
-                      <div className="min-w-[200px] flex-1 space-y-2 text-xs">
-                        <label className="block font-semibold text-slate-700">
-                          UPI ID / Instant Handle
-                        </label>
-                        <Input
-                          type="text"
-                          required
-                          value={upiId}
-                          onChange={(e) => setUpiId(e.target.value)}
-                          placeholder="username@okaxis"
-                          className="font-mono text-xs"
-                        />
-                        <div className="flex flex-wrap gap-1.5">
-                          {['GPay', 'PhonePe', 'Paytm'].map((app) => (
-                            <span
-                              key={app}
-                              className="rounded-md bg-forest-50 px-2 py-0.5 text-[11px] font-semibold text-forest-900"
-                            >
-                              {app} Supported
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {paymentMethod === 'card' && (
-                    <div className="space-y-3 rounded-xl border border-slate-200 p-3.5 text-xs">
-                      <div>
-                        <label className="block font-semibold text-slate-700">
-                          Test Card Number (Sandbox)
-                        </label>
-                        <Input
-                          type="text"
-                          required
-                          value={cardNumber}
-                          onChange={(e) => setCardNumber(e.target.value)}
-                          className="mt-1 font-mono tabular-metric"
-                        />
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block font-semibold text-slate-700">Expiry</label>
-                          <Input
-                            type="text"
-                            required
-                            value={cardExpiry}
-                            onChange={(e) => setCardExpiry(e.target.value)}
-                            className="mt-1 font-mono tabular-metric"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-semibold text-slate-700">CVV</label>
-                          <Input
-                            type="password"
-                            required
-                            maxLength={4}
-                            value={cardCvv}
-                            onChange={(e) => setCardCvv(e.target.value)}
-                            className="mt-1 font-mono tabular-metric"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {paymentMethod === 'netbanking' && (
-                    <div className="space-y-2 rounded-xl border border-slate-200 p-3.5 text-xs">
-                      <label className="block font-semibold text-slate-700">Select Bank</label>
-                      <Select
-                        value={selectedBank}
-                        onChange={(e) => setSelectedBank(e.target.value)}
-                      >
-                        <option value="HDFC Bank">HDFC Bank</option>
-                        <option value="ICICI Bank">ICICI Bank</option>
-                        <option value="State Bank of India">State Bank of India</option>
-                        <option value="Axis Bank">Axis Bank</option>
-                      </Select>
-                    </div>
-                  )}
-
-                  {checkoutError && (
-                    <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
-                      {checkoutError}
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="flex items-center gap-1 text-[11px] text-slate-500">
-                      <ShieldCheck className="h-3.5 w-3.5 text-forest-700" /> Sandbox checkout • Zero real charge
-                    </span>
-                    <div className="flex gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setCheckoutBooking(null)}
-                      >
-                        Pay Later
-                      </Button>
-                      <Button type="submit" disabled={processingPayment}>
-                        <CreditCard className="h-3.5 w-3.5" />
-                        {processingPayment
-                          ? 'Verifying Payment...'
-                          : `Pay ₹${checkoutBooking.gross_amount_inr}`}
-                      </Button>
-                    </div>
-                  </div>
-                </form>
-              )}
-            </Card>
-          </motion.div>
-        </motion.div>
-      )}
-      </AnimatePresence>
+      {/* Unified Payment Gateway + Scan QR + Show Our QR Checkout Modal */}
+      {(() => {
+        const matchedCheckoutCharger = checkoutBooking
+          ? chargers.find((c) => c.id === checkoutBooking.charger_id) ?? null
+          : null;
+        return (
+          <BookingPaymentGatewayModal
+            booking={checkoutBooking}
+            charger={matchedCheckoutCharger}
+            initialMode={checkoutMode}
+            navigateUrl={
+              matchedCheckoutCharger
+                ? buildGoogleMapsDirectionsUrl(
+                    matchedCheckoutCharger.latitude,
+                    matchedCheckoutCharger.longitude,
+                    userCoords,
+                  )
+                : null
+            }
+            onClose={() => setCheckoutBooking(null)}
+            onPaid={(bookingId, receipt) => {
+              setMyBookings((prev) =>
+                prev.map((b) =>
+                  b.id === bookingId ? { ...b, payment_status: 'paid' } : b,
+                ),
+              );
+              setCheckoutBooking((prev) =>
+                prev ? { ...prev, payment_status: 'paid' } : prev,
+              );
+              setFeedback(
+                `Payment verified! Receipt ${receipt.receipt_number} (₹${receipt.amount_inr}).`,
+              );
+            }}
+          />
+        );
+      })()}
 
       {/* QR Scanner -> Host Account & Gateway Modal */}
       <AnimatePresence>

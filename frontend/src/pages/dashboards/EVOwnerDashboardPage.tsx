@@ -33,9 +33,13 @@ import {
 import { ROLE_WORKSPACE_CONFIGS } from '../../config/dashboardNav';
 import { dashboardApi } from '../../services/dashboardApi';
 import { evApi, FALLBACK_CHARGERS } from '../../services/evApi';
+import {
+  BookingPaymentGatewayModal,
+  type CheckoutFlowMode,
+} from '../../components/ev/BookingPaymentGatewayModal';
 import { QrCameraScanner } from '../../components/ev/QrCameraScanner';
 import { buildHostPaymentAccount, extractQrTokenFromScan } from '../../utils/evPaymentAccount';
-import type { EVCharger, PaymentReceipt } from '../../types/ev';
+import type { ChargerBooking, EVCharger, PaymentReceipt } from '../../types/ev';
 import type { EVOwnerDashboardData } from '../../types/dashboard';
 import { Badge, Button, Card, Input, Select, StatCard } from '../../components/ui/Primitives';
 import {
@@ -61,6 +65,8 @@ export const EVOwnerDashboardPage: React.FC = () => {
   const [qrEnergyKwh, setQrEnergyKwh] = useState(12);
   const [qrPaying, setQrPaying] = useState(false);
   const [qrReceipt, setQrReceipt] = useState<PaymentReceipt | null>(null);
+  const [checkoutBooking, setCheckoutBooking] = useState<ChargerBooking | null>(null);
+  const [checkoutMode, setCheckoutMode] = useState<CheckoutFlowMode>('gateway');
 
   // EV Profile Form
   const [make, setMake] = useState('');
@@ -91,18 +97,54 @@ export const EVOwnerDashboardPage: React.FC = () => {
 
   const handleBookQuick = async (chargerId: string) => {
     try {
-      await evApi.createBooking({
+      const booking = await evApi.createBooking({
         charger_id: chargerId,
         booking_date: '2026-12-18',
         time_slot: '11:00 - 13:00',
         duration_hours: 2,
         estimated_kwh: 14,
       });
-      setFeedback('Reserved charging slot! Pay or view status under My Bookings.');
+      setFeedback(
+        'Slot held (UNPAID)! Choose Payment Gateway, Scan QR, or Show Your QR below to pay.',
+      );
+      setCheckoutMode('gateway');
+      setCheckoutBooking(booking);
       void loadData();
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Could not book slot.');
     }
+  };
+
+  const openDashboardCheckout = (
+    b: NonNullable<EVOwnerDashboardData>['bookings'][number],
+    mode: CheckoutFlowMode,
+  ) => {
+    const matchedDashCharger = data?.nearby_chargers.find((c) => c.id === b.charger_id);
+    const fullBooking: ChargerBooking = {
+      id: b.id,
+      charger_id: b.charger_id,
+      charger_title: b.charger_title,
+      connector_type: matchedDashCharger?.connector_type || 'Type 2',
+      locality: b.locality,
+      revealed_address: b.revealed_address,
+      driver_id: 'self',
+      driver_name: 'EV Driver',
+      host_id: `host-${b.charger_id.slice(-4)}`,
+      host_name: 'SolarConnect Verified Host',
+      booking_date: b.booking_date,
+      time_slot: b.time_slot,
+      duration_hours: b.duration_hours,
+      estimated_kwh: b.estimated_kwh,
+      gross_amount_inr: b.gross_amount_inr,
+      platform_fee_inr: Number((b.gross_amount_inr * 0.1).toFixed(2)),
+      host_net_inr: Number((b.gross_amount_inr * 0.9).toFixed(2)),
+      payment_status: (b.payment_status as ChargerBooking['payment_status']) || 'unpaid',
+      status: (b.status as ChargerBooking['status']) || 'pending',
+      actual_kwh_delivered: null,
+      created_at: new Date().toISOString(),
+    };
+    setCheckoutMode(mode);
+    setCheckoutBooking(fullBooking);
   };
 
   const handleToggleFavorite = async (chargerId: string) => {
@@ -456,9 +498,40 @@ export const EVOwnerDashboardPage: React.FC = () => {
                           </p>
                         )}
                       </div>
-                      <Badge tone={b.payment_status === 'paid' ? 'solar' : 'amber'}>
-                        {b.status} • {b.payment_status}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={b.payment_status === 'paid' ? 'solar' : 'rose'}>
+                          {b.status} •{' '}
+                          {b.payment_status === 'paid' ? 'Paid' : 'Payment Pending (Unpaid)'}
+                        </Badge>
+                        {b.payment_status !== 'paid' && b.status !== 'cancelled' && (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => openDashboardCheckout(b, 'gateway')}
+                            >
+                              <CreditCard className="h-3.5 w-3.5" /> Pay Gateway ₹
+                              {b.gross_amount_inr}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openDashboardCheckout(b, 'scan_qr')}
+                            >
+                              <QrCode className="h-3.5 w-3.5" /> Scan / Show QR
+                            </Button>
+                          </>
+                        )}
+                        {b.payment_status === 'paid' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openDashboardCheckout(b, 'show_qr')}
+                          >
+                            <QrCode className="h-3.5 w-3.5" /> Show QR Pass
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -699,6 +772,50 @@ export const EVOwnerDashboardPage: React.FC = () => {
         </div>
       )}
       {renderSection()}
+      {(() => {
+        const dashCharger = checkoutBooking
+          ? data?.nearby_chargers.find((c) => c.id === checkoutBooking.charger_id)
+          : undefined;
+        const matchedChargerObj: EVCharger | null = dashCharger
+          ? {
+              id: dashCharger.id,
+              host_id: checkoutBooking?.host_id || `host-${dashCharger.id.slice(-4)}`,
+              host_name: checkoutBooking?.host_name || 'SolarConnect Verified Host',
+              title: dashCharger.title,
+              connector_type: dashCharger.connector_type as EVCharger['connector_type'],
+              power_kw: dashCharger.power_kw,
+              price_per_kwh_inr: dashCharger.price_per_kwh_inr,
+              price_per_hour_inr: 20,
+              city: dashCharger.city,
+              locality: dashCharger.locality,
+              full_address: null,
+              latitude: dashCharger.latitude,
+              longitude: dashCharger.longitude,
+              amenities: ['Solar Powered'],
+              availability_hours: '07:00 - 22:00',
+              qr_token: dashCharger.qr_token,
+              is_available: dashCharger.is_available,
+              is_verified: true,
+            }
+          : null;
+        return (
+          <BookingPaymentGatewayModal
+            booking={checkoutBooking}
+            charger={matchedChargerObj}
+            initialMode={checkoutMode}
+            onClose={() => setCheckoutBooking(null)}
+            onPaid={(_bookingId, receipt) => {
+              setCheckoutBooking((prev) =>
+                prev ? { ...prev, payment_status: 'paid' } : prev,
+              );
+              setFeedback(
+                `Payment verified! Receipt ${receipt.receipt_number} (₹${receipt.amount_inr}).`,
+              );
+              void loadData();
+            }}
+          />
+        );
+      })()}
     </DashboardLayout>
   );
 };

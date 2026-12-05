@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '../contexts/AuthContext';
 import { EVChargingPage } from '../pages/EVChargingPage';
+import { BookingPaymentGatewayModal } from '../components/ev/BookingPaymentGatewayModal';
+import { FALLBACK_CHARGERS } from '../services/evApi';
 import { extractQrTokenFromScan } from '../utils/evPaymentAccount';
 
 describe('EVChargingPage', () => {
@@ -108,5 +110,53 @@ describe('EVChargingPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Stop Camera/i }));
     expect(stopTrack).toHaveBeenCalled();
+  });
+
+  it('keeps unpaid bookings pending and asks for Pay Gateway, Scan QR, or Show Our QR', () => {
+    const unpaidBooking = {
+      id: 'bk-unpaid-1',
+      charger_id: FALLBACK_CHARGERS[0].id,
+      charger_title: FALLBACK_CHARGERS[0].title,
+      connector_type: 'Type 2',
+      locality: FALLBACK_CHARGERS[0].locality,
+      revealed_address: null,
+      driver_id: 'drv-1',
+      driver_name: 'Demo Driver',
+      host_id: FALLBACK_CHARGERS[0].host_id,
+      host_name: FALLBACK_CHARGERS[0].host_name,
+      booking_date: '2026-12-18',
+      time_slot: '10:00 - 12:00',
+      duration_hours: 2,
+      estimated_kwh: 12,
+      gross_amount_inr: 208,
+      platform_fee_inr: 20.8,
+      host_net_inr: 187.2,
+      payment_status: 'unpaid' as const,
+      status: 'pending' as const,
+      actual_kwh_delivered: null,
+      created_at: '2026-12-06T00:00:00Z',
+    };
+
+    render(
+      <BookingPaymentGatewayModal
+        booking={unpaidBooking}
+        charger={FALLBACK_CHARGERS[0]}
+        onClose={vi.fn()}
+        onPaid={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/Payment Pending/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Slot Confirmed & Payment Verified/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Pay Gateway/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Scan QR to Pay/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Show Our QR/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Scan QR to Pay/i }));
+    expect(screen.getByText(/Waiting for QR scan/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Show Our QR/i }));
+    expect(screen.getByText(/1\. Show Your Payment QR/i)).toBeInTheDocument();
+    expect(screen.getByText(/2\. Scan Host UPI QR/i)).toBeInTheDocument();
   });
 });
