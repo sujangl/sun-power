@@ -1,0 +1,1 @@
+"""SolarConnect backend package."""
