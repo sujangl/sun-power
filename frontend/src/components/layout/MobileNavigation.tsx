@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, NavLink } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { LogOut, Menu, SunMedium, X } from 'lucide-react';
 import type { WorkspaceConfig } from '../../config/dashboardNav';
 import { DashboardIcon } from './DashboardIcon';
@@ -16,13 +17,27 @@ export const MobileNavigation: React.FC<{
 
   return (
     <>
+      <AnimatePresence>
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+        >
           <div
-            className="fixed inset-0 bg-forest-950/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/65 backdrop-blur-sm"
             onClick={onCloseDrawer}
           />
-          <div className="relative z-10 flex h-full w-72 flex-col bg-white p-4 shadow-2xl">
+          <motion.div
+            initial={{ x: -280 }}
+            animate={{ x: 0 }}
+            exit={{ x: -280 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+            className="relative z-10 flex h-full w-72 flex-col bg-white p-4 shadow-2xl"
+          >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <Link to="/" onClick={onCloseDrawer} className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-forest-900 text-solar-400">
@@ -90,9 +105,10 @@ export const MobileNavigation: React.FC<{
                 <LogOut className="h-4 w-4" /> Sign out
               </Button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Touch-friendly mobile bottom navigation */}
       <nav

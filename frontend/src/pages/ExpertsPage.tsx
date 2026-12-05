@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   CalendarClock,
   CheckCircle2,
@@ -12,7 +13,7 @@ import {
 } from 'lucide-react';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Footer } from '../components/layout/Footer';
-import { Badge, Button, Card } from '../components/ui/Primitives';
+import { Badge, Button, Card, Input } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
 import { consultationApi, FALLBACK_EXPERTS } from '../services/consultationApi';
 import type { ConsultationBooking, ExpertProfile } from '../types/consultation';
@@ -154,21 +155,20 @@ export const ExpertsPage: React.FC = () => {
         <Card className="mt-6 p-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="relative sm:col-span-2">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <input
+              <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+              <Input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by expert name, specialty, hybrid sizing, quotation audit..."
-                className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm focus:border-forest-700 focus:outline-none"
+                className="pl-10"
               />
             </div>
-            <input
+            <Input
               type="text"
               value={cityFilter}
               onChange={(e) => setCityFilter(e.target.value)}
               placeholder="Filter by city (e.g. Bengaluru)"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-forest-700 focus:outline-none"
             />
           </div>
         </Card>
@@ -186,8 +186,14 @@ export const ExpertsPage: React.FC = () => {
 
         {/* Experts Grid */}
         <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {filteredExperts.map((expert) => (
-            <Card key={expert.id} className="flex flex-col justify-between">
+          {filteredExperts.map((expert, idx) => (
+            <motion.div
+              key={expert.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18, delay: Math.min(idx * 0.04, 0.2) }}
+            >
+            <Card className="flex h-full flex-col justify-between hover:-translate-y-0.5 hover:border-[#FFC857]/35">
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -228,13 +234,14 @@ export const ExpertsPage: React.FC = () => {
               <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
                 <div>
                   <p className="text-[11px] uppercase text-slate-400">Session Fee</p>
-                  <p className="font-display text-lg font-extrabold text-forest-950">
+                  <p className="tabular-metric font-mono text-lg font-bold text-forest-950">
                     ₹{expert.consultation_fee_inr}
                   </p>
                 </div>
                 <Button onClick={() => setSelectedExpert(expert)}>Book 1-on-1</Button>
               </div>
             </Card>
+            </motion.div>
           ))}
         </div>
 
@@ -351,9 +358,15 @@ export const ExpertsPage: React.FC = () => {
       </div>
 
       {/* Booking Modal */}
+      <AnimatePresence>
       {selectedExpert && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-forest-950/50 p-4">
-          <Card className="w-full max-w-lg">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+        >
+          <Card className="w-full max-w-lg shadow-elevated">
             <div className="flex items-start justify-between">
               <div>
                 <Badge tone="solar">1-on-1 Video Consultation</Badge>
@@ -445,8 +458,9 @@ export const ExpertsPage: React.FC = () => {
               </div>
             </form>
           </Card>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       <Footer />
     </div>

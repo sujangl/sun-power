@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Footer } from '../components/layout/Footer';
-import { Badge, Button, Card, StatCard } from '../components/ui/Primitives';
+import { Badge, Button, Card, Select, StatCard } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
 import { DEFAULT_PROFILES, solarApi } from '../services/solarApi';
 import type {
@@ -183,7 +183,7 @@ export const SolarCalculatorPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">State</label>
-                  <select
+                  <Select
                     value={form.state}
                     onChange={(e) => {
                       const nextState = e.target.value;
@@ -195,36 +195,36 @@ export const SolarCalculatorPage: React.FC = () => {
                         tariff_override_inr: undefined,
                       }));
                     }}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                    className="mt-1"
                   >
                     {profiles.map((p) => (
                       <option key={p.state} value={p.state}>
                         {p.state}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">DISCOM</label>
-                  <select
+                  <Select
                     value={form.discom}
                     onChange={(e) => setForm((prev) => ({ ...prev, discom: e.target.value }))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                    className="mt-1"
                   >
                     {selectedProfile.discoms.map((d) => (
                       <option key={d} value={d}>
                         {d}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">Property Type</label>
-                  <select
+                  <Select
                     value={form.property_type}
                     onChange={(e) =>
                       setForm((prev) => ({
@@ -232,16 +232,16 @@ export const SolarCalculatorPage: React.FC = () => {
                         property_type: e.target.value as 'residential' | 'commercial',
                       }))
                     }
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                    className="mt-1"
                   >
                     <option value="residential">Residential</option>
                     <option value="commercial">Commercial</option>
-                  </select>
+                  </Select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">System Type</label>
-                  <select
+                  <Select
                     value={form.system_type}
                     onChange={(e) =>
                       setForm((prev) => ({
@@ -249,12 +249,12 @@ export const SolarCalculatorPage: React.FC = () => {
                         system_type: e.target.value as 'on_grid' | 'hybrid' | 'off_grid',
                       }))
                     }
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                    className="mt-1"
                   >
                     <option value="on_grid">On-Grid (Net Meter)</option>
                     <option value="hybrid">Hybrid + Battery</option>
                     <option value="off_grid">Off-Grid</option>
-                  </select>
+                  </Select>
                 </div>
               </div>
 
@@ -299,7 +299,7 @@ export const SolarCalculatorPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">Shading Level</label>
-                  <select
+                  <Select
                     value={form.shading_level}
                     onChange={(e) =>
                       setForm((prev) => ({
@@ -307,27 +307,27 @@ export const SolarCalculatorPage: React.FC = () => {
                         shading_level: e.target.value as 'none' | 'light' | 'moderate',
                       }))
                     }
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                    className="mt-1"
                   >
                     <option value="none">No Shading (100%)</option>
                     <option value="light">Light Shade (90%)</option>
                     <option value="moderate">Moderate Shade (78%)</option>
-                  </select>
+                  </Select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">Panel Wattage</label>
-                  <select
+                  <Select
                     value={form.panel_wattage_wp}
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, panel_wattage_wp: Number(e.target.value) }))
                     }
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                    className="mt-1"
                   >
                     <option value={540}>540 Wp Mono-PERC</option>
                     <option value={550}>550 Wp TOPCon</option>
                     <option value={450}>450 Wp Standard</option>
-                  </select>
+                  </Select>
                 </div>
               </div>
 

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { Award, CheckCircle2, FileText, Star, Store } from 'lucide-react';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Footer } from '../components/layout/Footer';
-import { Badge, Button, Card } from '../components/ui/Primitives';
+import { Badge, Button, Card, Input } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
 import {
   ecosystemApi,
@@ -72,26 +73,26 @@ export const VendorsPage: React.FC = () => {
         <Card className="mt-6 flex flex-wrap items-center gap-4 p-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700">Target Size (kW)</label>
-            <input
+            <Input
               type="number"
               step={0.5}
               min={1}
               max={100}
               value={systemKw}
               onChange={(e) => setSystemKw(Number(e.target.value))}
-              className="mt-1 w-32 rounded-xl border border-slate-200 px-3 py-1.5 text-sm"
+              className="mt-1 w-32 font-mono"
             />
           </div>
           <div className="min-w-[240px] flex-1">
             <label className="block text-xs font-semibold text-slate-700">
               Installation Requirements Note
             </label>
-            <input
+            <Input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Elevated GI structure, net-metering included"
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm"
+              className="mt-1"
             />
           </div>
         </Card>
@@ -103,8 +104,14 @@ export const VendorsPage: React.FC = () => {
         )}
 
         <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {vendors.map((v) => (
-            <Card key={v.id} className="flex flex-col justify-between">
+          {vendors.map((v, idx) => (
+            <motion.div
+              key={v.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18, delay: Math.min(idx * 0.04, 0.2) }}
+            >
+            <Card className="flex h-full flex-col justify-between hover:-translate-y-0.5 hover:border-[#FFC857]/35">
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <h2 className="font-display text-lg font-bold text-forest-950">
@@ -134,13 +141,14 @@ export const VendorsPage: React.FC = () => {
               <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
                 <div>
                   <p className="text-[11px] uppercase text-slate-400">Benchmark Rate</p>
-                  <p className="font-display text-lg font-extrabold text-forest-950">
+                  <p className="tabular-metric font-mono text-lg font-bold text-forest-950">
                     ₹{v.price_per_kw_inr.toLocaleString('en-IN')}/kW
                   </p>
                 </div>
                 <Button onClick={() => handleRequestQuote(v.id)}>Request Quote</Button>
               </div>
             </Card>
+            </motion.div>
           ))}
         </div>
 
