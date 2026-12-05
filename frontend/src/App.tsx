@@ -8,6 +8,7 @@ import { AuthPage } from './pages/AuthPage';
 import { SolarCalculatorPage } from './pages/SolarCalculatorPage';
 import { ThreeDSolarDesignPage } from './pages/ThreeDSolarDesignPage';
 import { RooftopAnalysisPage } from './pages/RooftopAnalysisPage';
+import { ExpertsPage } from './pages/ExpertsPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 import { CustomerDashboardPage } from './pages/dashboards/CustomerDashboardPage';
 import { EVHostDashboardPage } from './pages/dashboards/EVHostDashboardPage';
@@ -52,16 +53,7 @@ export const AppRoutes: React.FC = () => (
     <Route path="/calculator" element={<SolarCalculatorPage />} />
     <Route path="/3d-design" element={<ThreeDSolarDesignPage />} />
     <Route path="/rooftop-analysis" element={<RooftopAnalysisPage />} />
-    <Route
-      path="/experts"
-      element={
-        <ModulePlaceholderPage
-          title="One-on-One Solar Expert Consultation"
-          milestone="Upcoming — Milestone 4"
-          description="Verified solar consultants, availability windows, and instant appointment booking."
-        />
-      }
-    />
+    <Route path="/experts" element={<ExpertsPage />} />
     <Route
       path="/ev-charging"
       element={
