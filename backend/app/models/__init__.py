@@ -1,5 +1,6 @@
 from app.models.base import Base
 from app.models.consultation import ConsultationBooking, ExpertProfile
+from app.models.ev import ChargerBooking, EVCharger, HostPayoutRequest, PaymentTransaction
 from app.models.rooftop import PropertyProfile, SolarDesign
 from app.models.solar import SolarCalculation
 from app.models.user import RefreshToken, User, UserRole
@@ -14,4 +15,8 @@ __all__ = [
     "SolarDesign",
     "ExpertProfile",
     "ConsultationBooking",
+    "EVCharger",
+    "ChargerBooking",
+    "PaymentTransaction",
+    "HostPayoutRequest",
 ]

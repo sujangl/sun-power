@@ -9,6 +9,7 @@ import { SolarCalculatorPage } from './pages/SolarCalculatorPage';
 import { ThreeDSolarDesignPage } from './pages/ThreeDSolarDesignPage';
 import { RooftopAnalysisPage } from './pages/RooftopAnalysisPage';
 import { ExpertsPage } from './pages/ExpertsPage';
+import { EVChargingPage } from './pages/EVChargingPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 import { CustomerDashboardPage } from './pages/dashboards/CustomerDashboardPage';
 import { EVHostDashboardPage } from './pages/dashboards/EVHostDashboardPage';
@@ -54,16 +55,7 @@ export const AppRoutes: React.FC = () => (
     <Route path="/3d-design" element={<ThreeDSolarDesignPage />} />
     <Route path="/rooftop-analysis" element={<RooftopAnalysisPage />} />
     <Route path="/experts" element={<ExpertsPage />} />
-    <Route
-      path="/ev-charging"
-      element={
-        <ModulePlaceholderPage
-          title="Peer-to-Peer EV Charging Marketplace"
-          milestone="Upcoming — Milestone 5"
-          description="Discover, book, QR-scan, and pay for private EV chargers across neighbourhoods."
-        />
-      }
-    />
+    <Route path="/ev-charging" element={<EVChargingPage />} />
     <Route
       path="/vendors"
       element={

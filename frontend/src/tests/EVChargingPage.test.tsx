@@ -1,0 +1,33 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AuthProvider } from '../contexts/AuthContext';
+import { EVChargingPage } from '../pages/EVChargingPage';
+
+describe('EVChargingPage', () => {
+  it('renders EV charger marketplace, filters by connector, and opens booking modal', () => {
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <MemoryRouter>
+            <EVChargingPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole('heading', { name: /EV Charging Marketplace/i })).toBeInTheDocument();
+    expect(screen.getByText(/Solar Carport Type-2 Fast AC/i)).toBeInTheDocument();
+    expect(screen.getByText(/Koramangala Solar Villa CCS2 Hub/i)).toBeInTheDocument();
+
+    const connectorSelect = screen.getByDisplayValue(/All Connector Types/i);
+    fireEvent.change(connectorSelect, { target: { value: 'CCS2' } });
+    expect(screen.getByText(/Koramangala Solar Villa CCS2 Hub/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Solar Carport Type-2 Fast AC/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Book & Pay/i }));
+    expect(screen.getByText(/Reserve Koramangala Solar Villa CCS2 Hub/i)).toBeInTheDocument();
+  });
+});

@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.models.consultation import ExpertProfile
+from app.models.ev import ChargerBooking, EVCharger
 from app.models.user import User, UserRole
 
 DEMO_ACCOUNTS = [
@@ -172,3 +173,84 @@ def seed_demo_data(db: Session) -> None:
                     )
                 )
     db.commit()
+
+    # Seed demo EV chargers for Meera Nair (evhost@solarconnect.demo)
+    host = db.scalar(select(User).where(User.email == "evhost@solarconnect.demo"))
+    customer = db.scalar(select(User).where(User.email == "customer@solarconnect.demo"))
+    if host and not db.scalar(select(EVCharger).where(EVCharger.host_id == host.id)):
+        ch1 = EVCharger(
+            host_id=host.id,
+            title="Solar Carport Type-2 Fast AC",
+            connector_type="Type 2",
+            power_kw=7.4,
+            price_per_kwh_inr=14.0,
+            price_per_hour_inr=20.0,
+            city="Bengaluru",
+            locality="Indiranagar 100ft Rd",
+            full_address="42, 12th Main, HAL 2nd Stage, Indiranagar, Bengaluru",
+            latitude=12.9784,
+            longitude=77.6408,
+            amenities=["Solar Powered", "Covered Parking", "CCTV"],
+            availability_hours="07:00 - 22:00",
+            qr_token="SC-EV-IND001",
+            is_available=True,
+            is_verified=True,
+        )
+        ch2 = EVCharger(
+            host_id=host.id,
+            title="Koramangala Solar Villa CCS2 Hub",
+            connector_type="CCS2",
+            power_kw=22.0,
+            price_per_kwh_inr=18.5,
+            price_per_hour_inr=40.0,
+            city="Bengaluru",
+            locality="Koramangala 4th Block",
+            full_address="19, 80 Feet Road, Koramangala 4th Block, Bengaluru",
+            latitude=12.9352,
+            longitude=77.6245,
+            amenities=["Solar Powered", "Lounge Wi-Fi", "24/7 Access"],
+            availability_hours="06:00 - 23:30",
+            qr_token="SC-EV-KOR002",
+            is_available=True,
+            is_verified=True,
+        )
+        ch3 = EVCharger(
+            host_id=host.id,
+            title="HSR Rooftop Bharat AC Point",
+            connector_type="Bharat AC-001",
+            power_kw=3.3,
+            price_per_kwh_inr=11.0,
+            price_per_hour_inr=10.0,
+            city="Bengaluru",
+            locality="HSR Layout Sector 2",
+            full_address="108, 27th Main, HSR Sector 2, Bengaluru",
+            latitude=12.9121,
+            longitude=77.6446,
+            amenities=["Solar Powered", "Two-Wheeler Friendly"],
+            availability_hours="08:00 - 21:00",
+            qr_token="SC-EV-HSR003",
+            is_available=True,
+            is_verified=True,
+        )
+        db.add_all([ch1, ch2, ch3])
+        db.flush()
+
+        if customer:
+            db.add(
+                ChargerBooking(
+                    charger_id=ch1.id,
+                    driver_id=customer.id,
+                    host_id=host.id,
+                    booking_date="2026-12-02",
+                    time_slot="14:00 - 16:00",
+                    duration_hours=2.0,
+                    estimated_kwh=14.0,
+                    gross_amount_inr=236.0,
+                    platform_fee_inr=23.6,
+                    host_net_inr=212.4,
+                    payment_status="paid",
+                    status="completed",
+                    actual_kwh_delivered=14.0,
+                )
+            )
+        db.commit()
