@@ -4,34 +4,37 @@ import type { UserRole } from '../../types';
 import { BreadcrumbNavigation } from './BreadcrumbNavigation';
 import { Badge } from '../ui/Primitives';
 
-const ROLE_ACCENT_STYLES: Record<UserRole, { strip: string; tone: 'forest' | 'solar' | 'amber' | 'slate' | 'rose' }> = {
+const ROLE_ACCENT_STYLES: Record<
+  UserRole,
+  { strip: string; tone: 'forest' | 'solar' | 'amber' | 'slate' | 'rose' }
+> = {
   customer: {
-    strip: 'border-l-4 border-l-solar-400',
+    strip: 'border-l-4 border-l-[#FFC857]',
     tone: 'solar',
   },
   vendor: {
-    strip: 'border-l-4 border-l-amber-400',
+    strip: 'border-l-4 border-l-[#FFC857]',
     tone: 'amber',
   },
   expert: {
-    strip: 'border-l-4 border-l-emerald-400',
+    strip: 'border-l-4 border-l-[#F5F5F5]',
     tone: 'forest',
   },
   ev_host: {
-    strip: 'border-l-4 border-l-lime-400',
+    strip: 'border-l-4 border-l-[#FFC857]',
     tone: 'solar',
   },
   ev_owner: {
-    strip: 'border-l-4 border-l-sky-400',
+    strip: 'border-l-4 border-l-[#FFC857]',
     tone: 'forest',
   },
   rescue_agent: {
-    strip: 'border-l-4 border-l-rose-400',
+    strip: 'border-l-4 border-l-[#E63946]',
     tone: 'rose',
   },
   admin: {
-    strip: 'border-l-4 border-l-amber-500',
-    tone: 'amber',
+    strip: 'border-l-4 border-l-[#E63946]',
+    tone: 'rose',
   },
 };
 
@@ -49,7 +52,7 @@ export const DashboardHeader: React.FC<{
     >
       <div>
         <BreadcrumbNavigation config={config} currentLabel={sectionLabel} />
-        <h1 className="mt-1.5 font-display text-2xl font-extrabold text-forest-950 sm:text-3xl">
+        <h1 className="mt-1.5 font-display text-2xl font-extrabold tracking-tight text-forest-950 sm:text-3xl">
           {title}
         </h1>
         {subtitle && <p className="mt-1 text-sm text-slate-600">{subtitle}</p>}

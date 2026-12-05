@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Menu, Settings, SunMedium } from 'lucide-react';
+import { MapPin, Menu, Settings, SunMedium } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
 import type { UserRole } from '../../types';
 import { GlobalSearch } from './GlobalSearch';
 import { NotificationCenter } from './NotificationCenter';
@@ -14,6 +15,7 @@ export const TopNavigation: React.FC<{
   settingsRoute: string;
   onOpenMobileMenu: () => void;
 }> = ({ activeRole, settingsRoute, onOpenMobileMenu }) => {
+  const { user } = useAuth();
   const navigate = useNavigate();
 
   return (
@@ -29,15 +31,27 @@ export const TopNavigation: React.FC<{
         </button>
 
         <div className="flex items-center gap-2 lg:hidden">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-forest-900 text-solar-400">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FFC857] text-[#090B0F]">
             <SunMedium className="h-4 w-4" />
           </div>
           <span className="font-display text-sm font-extrabold text-forest-950">
-            SolarSaathi AI
+            Solar Sathi AI
           </span>
         </div>
 
         <GlobalSearch activeRole={activeRole} />
+
+        {user && (
+          <div className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] xl:flex">
+            <MapPin className="h-3.5 w-3.5 text-[#FFC857]" />
+            <span className="font-medium text-slate-600">
+              {user.city}, {user.state}
+            </span>
+            <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-[#FFC857]/15 px-2 py-0.5 text-[10px] font-bold text-[#FFC857]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#FFC857]" /> Online
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-2">

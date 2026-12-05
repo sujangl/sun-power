@@ -85,15 +85,7 @@ export const HomePage: React.FC = () => {
       <PublicNavbar />
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-forest-900/10 bg-gradient-to-b from-forest-50/80 via-canvas to-canvas py-14 dark:border-solar-400/15 dark:from-[#092119] dark:via-[#06120e] dark:to-[#040807] sm:py-20">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 hidden h-[440px] w-[440px] rounded-full bg-solar-400/10 blur-[120px] dark:block"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-24 bottom-0 hidden h-[360px] w-[360px] rounded-full bg-emerald-500/10 blur-[110px] dark:block"
-        />
+      <section className="relative overflow-hidden border-b border-forest-900/10 bg-gradient-to-b from-forest-50/80 via-canvas to-canvas py-14 dark:border-white/10 dark:bg-[#090B0F] dark:from-[#15191F] dark:via-[#090B0F] dark:to-[#090B0F] sm:py-20">
         <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
@@ -195,22 +187,22 @@ export const HomePage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-5 grid grid-cols-3 gap-3 rounded-2xl bg-forest-950 p-4 text-white">
+              <div className="mt-5 grid grid-cols-3 gap-3 rounded-2xl bg-[#1B2028] p-4 text-white border border-white/10">
                 <div>
-                  <p className="text-[11px] text-slate-300">System Size</p>
-                  <p className="mt-1 font-display text-lg font-bold text-solar-400">
+                  <p className="text-[11px] text-[#9299A5]">System Size</p>
+                  <p className="mt-1 font-display text-lg font-bold text-[#FFC857]">
                     {recommendedKw} kW
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-slate-300">Annual Savings</p>
-                  <p className="mt-1 font-display text-lg font-bold">
+                  <p className="text-[11px] text-[#9299A5]">Annual Savings</p>
+                  <p className="mt-1 font-display text-lg font-bold text-[#F5F5F5]">
                     ₹{(estAnnualSavings / 1000).toFixed(1)}k
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-slate-300">Est. Subsidy</p>
-                  <p className="mt-1 font-display text-lg font-bold text-solar-300">
+                  <p className="text-[11px] text-[#9299A5]">Est. Subsidy</p>
+                  <p className="mt-1 font-display text-lg font-bold text-[#FFC857]">
                     ₹{(estSubsidy / 1000).toFixed(0)}k
                   </p>
                 </div>

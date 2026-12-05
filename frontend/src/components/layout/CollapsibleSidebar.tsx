@@ -29,15 +29,15 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
     >
       <div className="flex items-center justify-between gap-2 pb-3">
         <Link to="/" className="flex items-center gap-2.5 overflow-hidden">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest-900 text-solar-400">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFC857] text-[#090B0F] shadow-glow">
             <SunMedium className="h-5 w-5" />
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <span className="block truncate font-display text-base font-extrabold text-forest-950">
-                SolarSaathi AI
+              <span className="block truncate font-display text-base font-extrabold tracking-tight text-forest-950">
+                Solar Sathi AI
               </span>
-              <span className="block truncate text-[10px] font-semibold uppercase tracking-wider text-forest-700">
+              <span className="block truncate text-[10px] font-semibold uppercase tracking-wider text-[#FFC857]">
                 {config.shortTitle}
               </span>
             </div>
@@ -74,9 +74,9 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
                       end={item.to === config.basePath}
                       title={collapsed ? item.label : undefined}
                       className={({ isActive }) =>
-                        `flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors ${
+                        `relative flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold transition-all ${
                           isActive
-                            ? 'bg-forest-900 text-white shadow-sm'
+                            ? 'border border-[#FFC857]/30 bg-[#FFC857]/12 text-[#FFC857] shadow-sm'
                             : 'text-slate-700 hover:bg-forest-50 hover:text-forest-950'
                         } ${collapsed ? 'justify-center' : ''}`
                       }

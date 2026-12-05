@@ -5,7 +5,20 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: '#F6FAF7',
+        canvas: '#090B0F',
+        obsidian: {
+          950: '#090B0F',
+          900: '#15191F',
+          850: '#1A1F27',
+          800: '#212731',
+          700: '#2D3442',
+        },
+        energy: {
+          gold: '#FFC857',
+          red: '#E63946',
+          white: '#F5F5F5',
+          muted: '#9299A5',
+        },
         forest: {
           50: '#EEF7F2',
           100: '#D5ECE0',
@@ -17,11 +30,11 @@ export default {
           950: '#07241C',
         },
         solar: {
-          100: '#F2FCD8',
-          300: '#BEF264',
-          400: '#A3E635',
-          500: '#84CC16',
-          600: '#65A30D',
+          100: '#FFF4D6',
+          300: '#FFD984',
+          400: '#FFC857',
+          500: '#EBB038',
+          600: '#C9901D',
         },
       },
       fontFamily: {
@@ -29,8 +42,8 @@ export default {
         display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        card: '0 8px 30px -12px rgba(13, 59, 46, 0.10)',
-        glow: '0 12px 32px -10px rgba(163, 230, 53, 0.35)',
+        card: '0 8px 28px -12px rgba(0, 0, 0, 0.45)',
+        glow: '0 8px 24px -8px rgba(255, 200, 87, 0.28)',
       },
     },
   },

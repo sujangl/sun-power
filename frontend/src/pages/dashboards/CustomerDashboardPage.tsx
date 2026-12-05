@@ -4,8 +4,11 @@ import {
   Activity,
   Box,
   Calculator,
+  Car,
   FileText,
+  Gauge,
   IndianRupee,
+  Leaf,
   ShieldCheck,
   Sparkles,
   SunMedium,
@@ -22,6 +25,9 @@ import {
 } from 'recharts';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
 import { QuickActionPanel } from '../../components/layout/QuickActionPanel';
+import { EnergyAnalyticsSection } from '../../components/dashboard/EnergyAnalyticsSection';
+import { SolarToEvFlowCard } from '../../components/dashboard/SolarToEvFlowCard';
+import { RooftopAndSavingsSection } from '../../components/dashboard/RooftopAndSavingsSection';
 import {
   WorkspaceNotificationsSection,
   WorkspaceSettingsSection,
@@ -505,80 +511,120 @@ export const CustomerDashboardPage: React.FC = () => {
       case 'settings':
         return <WorkspaceSettingsSection />;
 
-      default:
+      default: {
+        const annualKwhEst = Math.round(s.estimated_monthly_kwh * 12);
+        const currentEstKw = Number((s.solar_capacity_kw * 0.72).toFixed(2));
+        const annualCo2Kg = Math.round(annualKwhEst * 0.82);
+        const evEnergyKwh = Math.round((s.ev_host_earnings_inr ?? 0) / 14 + 28);
+
         return (
           <div className="space-y-6">
             <QuickActionPanel actions={config.quickActions} />
 
+            {/* Section C: 7 Energy-Tech KPI Cards */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <StatCard
-                label="Solar Capacity"
-                value={`${s.solar_capacity_kw} kW`}
-                hint={`${s.designs_count} 3D designs • ${s.properties_count} properties`}
+                label="Total Solar Generated"
+                value={`${annualKwhEst.toLocaleString('en-IN')} kWh`}
+                trend="Annual Est."
+                hint="Cumulative annual yield estimate"
+                iconTone="gold"
                 icon={<SunMedium className="h-5 w-5" />}
               />
               <StatCard
-                label="Est. Monthly Generation"
-                value={`${s.estimated_monthly_kwh} kWh`}
-                hint={`Rooftop: ${s.rooftop_assessment_status}`}
-                icon={<Activity className="h-5 w-5" />}
+                label="Current Production (Est.)"
+                value={`${currentEstKw} kW`}
+                trend="Peak Demo"
+                hint="Simulated daylight output"
+                iconTone="gold"
+                icon={<Zap className="h-5 w-5" />}
               />
               <StatCard
-                label="Est. Monthly Savings"
+                label="Estimated Monthly Savings"
                 value={`₹${s.estimated_monthly_savings_inr.toLocaleString('en-IN')}`}
-                hint={`Installation: ${s.installation_status}`}
+                trend={`Stage: ${s.installation_status}`}
+                hint={`${s.quotations_count} quotes • ${s.appointments_count} calls`}
+                iconTone="gold"
                 icon={<IndianRupee className="h-5 w-5" />}
               />
               <StatCard
-                label={s.ev_host_earnings_inr !== null ? 'EV Host Earnings' : 'Active Quotes & Calls'}
-                value={
-                  s.ev_host_earnings_inr !== null
-                    ? `₹${s.ev_host_earnings_inr.toLocaleString('en-IN')}`
-                    : `${s.quotations_count} / ${s.appointments_count}`
-                }
+                label="Solar System Capacity"
+                value={`${s.solar_capacity_kw} kW`}
+                hint={`${s.designs_count} 3D designs • ${s.properties_count} properties`}
+                iconTone="neutral"
+                icon={<Activity className="h-5 w-5" />}
+              />
+              <StatCard
+                label="Carbon Avoided"
+                value={`${annualCo2Kg.toLocaleString('en-IN')} kg`}
+                trend="CO₂ / yr"
+                hint={`Rooftop: ${s.rooftop_assessment_status}`}
+                iconTone="gold"
+                icon={<Leaf className="h-5 w-5" />}
+              />
+              <StatCard
+                label="EV Charging Energy"
+                value={`${evEnergyKwh} kWh`}
                 hint={
                   s.ev_host_earnings_inr !== null
-                    ? 'Net verified charger revenue'
-                    : 'Quotations / Expert bookings'
+                    ? `Host net ₹${s.ev_host_earnings_inr.toLocaleString('en-IN')}`
+                    : 'Solar-assisted EV allocation'
                 }
-                icon={s.ev_host_earnings_inr !== null ? <Zap className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
+                iconTone="red"
+                icon={<Car className="h-5 w-5" />}
+              />
+              <StatCard
+                label="Solar Utilization"
+                value="84%"
+                trend="Optimal"
+                hint="Self-consumption + EV split"
+                iconTone="gold"
+                icon={<Gauge className="h-5 w-5" />}
+              />
+              <StatCard
+                label="Quotations & Sessions"
+                value={`${s.quotations_count} / ${s.appointments_count}`}
+                hint={`${s.unread_notifications} unread notifications`}
+                iconTone="neutral"
+                icon={<FileText className="h-5 w-5" />}
               />
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-12">
-              <Card className="lg:col-span-7">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="font-display text-lg font-bold text-forest-950">
-                      6-Month Solar Generation Forecast
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      Simulated forecast curve ({s.solar_capacity_kw} kW benchmark)
-                    </p>
-                  </div>
-                  <Badge tone="amber">Simulated Data</Badge>
-                </div>
-                <div className="mt-4 h-56 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={data.monitoring_series}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis dataKey="month" tick={{ fontSize: 12 }} />
-                      <YAxis tick={{ fontSize: 12 }} />
-                      <Tooltip />
-                      <Area type="monotone" dataKey="generation_kwh" stroke="#0d3b2e" fill="#a3e635" fillOpacity={0.45} />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </Card>
+            {/* Section D: Multi-Range Energy Analytics */}
+            <EnergyAnalyticsSection
+              solarCapacityKw={s.solar_capacity_kw}
+              monthlySeries={data.monitoring_series}
+            />
 
-              <Card className="lg:col-span-5">
+            {/* Section F: Solar-to-EV Ecosystem Energy Flow */}
+            <SolarToEvFlowCard
+              solarCapacityKw={s.solar_capacity_kw}
+              evChargedKwh={evEnergyKwh}
+              evSessionsCount={s.ev_host_earnings_inr ? 1 : 0}
+            />
+
+            {/* Sections E & G: Rooftop Solar Assessment & Savings/Sustainability */}
+            <RooftopAndSavingsSection
+              property={data.properties[0]}
+              solarCapacityKw={s.solar_capacity_kw}
+              monthlyKwh={s.estimated_monthly_kwh}
+              monthlySavingsInr={s.estimated_monthly_savings_inr}
+            />
+
+            {/* Operational Notifications & Recent Vendor Quotations */}
+            <div className="grid gap-6 lg:grid-cols-12">
+              <Card className="lg:col-span-6">
                 <h2 className="font-display text-lg font-bold text-forest-950">
                   Notifications &amp; Next Milestones
                 </h2>
                 <div className="mt-3 space-y-2.5 text-xs">
-                  <div className="rounded-xl bg-forest-50 p-3">
-                    <p className="font-bold text-forest-950">Rooftop Assessment: {s.rooftop_assessment_status}</p>
-                    <p className="mt-0.5 text-slate-600">Installation Status: {s.installation_status}</p>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="font-bold text-forest-950">
+                      Rooftop Assessment: {s.rooftop_assessment_status}
+                    </p>
+                    <p className="mt-0.5 text-slate-600">
+                      Installation Status: {s.installation_status}
+                    </p>
                   </div>
                   {data.notifications.slice(0, 3).map((n) => (
                     <div key={n.id} className="rounded-xl border border-slate-200 p-3">
@@ -587,38 +633,56 @@ export const CustomerDashboardPage: React.FC = () => {
                     </div>
                   ))}
                   {data.upcoming_appointments.slice(0, 2).map((a) => (
-                    <div key={a.id} className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
+                    <div
+                      key={a.id}
+                      className="flex items-center justify-between rounded-xl border border-slate-200 p-3"
+                    >
                       <div>
                         <p className="font-bold text-forest-950">{a.topic}</p>
-                        <p className="text-slate-500">{a.scheduled_date} • {a.expert_name}</p>
+                        <p className="text-slate-500">
+                          {a.scheduled_date} • {a.expert_name}
+                        </p>
                       </div>
                       <Badge tone="forest">{a.status}</Badge>
                     </div>
                   ))}
                 </div>
               </Card>
-            </div>
 
-            {data.recent_quotations.length > 0 && (
-              <Card>
+              <Card className="lg:col-span-6">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-display text-lg font-bold text-forest-950">Recent Vendor Quotations</h2>
-                  <Button size="sm" variant="outline" onClick={() => navigate('/dashboard/homeowner/my-quotations')}>
+                  <h2 className="font-display text-lg font-bold text-forest-950">
+                    Recent Vendor Quotations
+                  </h2>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate('/dashboard/homeowner/my-quotations')}
+                  >
                     View All
                   </Button>
                 </div>
-                <div className="mt-3 grid gap-3 sm:grid-cols-3 text-xs">
-                  {data.recent_quotations.slice(0, 3).map((q) => (
-                    <div key={q.id} className="rounded-xl border border-slate-200 p-3">
-                      <p className="font-bold text-forest-950">{q.vendor_name}</p>
-                      <p className="mt-0.5 text-slate-600">{q.system_kw} kW • {q.status}</p>
-                    </div>
-                  ))}
-                </div>
+                {data.recent_quotations.length === 0 ? (
+                  <p className="mt-4 text-xs text-slate-500">
+                    No quotations requested yet. Explore the Solar Marketplace to compare EPC quotes.
+                  </p>
+                ) : (
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2 text-xs">
+                    {data.recent_quotations.slice(0, 4).map((q) => (
+                      <div key={q.id} className="rounded-xl border border-slate-200 p-3">
+                        <p className="font-bold text-forest-950">{q.vendor_name}</p>
+                        <p className="mt-0.5 text-slate-600">
+                          {q.system_kw} kW • {q.status}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </Card>
-            )}
+            </div>
           </div>
         );
+      }
     }
   };
 

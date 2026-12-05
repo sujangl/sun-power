@@ -13,7 +13,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...rest
 }) => {
   const base =
-    'inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-forest-700/30 disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-solar-400/40 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50';
 
   const variants: Record<NonNullable<ButtonProps['variant']>, string> = {
     primary: 'bg-forest-900 text-white hover:bg-forest-800 shadow-sm',
@@ -41,7 +41,7 @@ export const Card: React.FC<{ children: React.ReactNode; className?: string }> =
   className = '',
 }) => (
   <div
-    className={`rounded-2xl border border-forest-900/10 bg-white p-6 shadow-card ${className}`}
+    className={`rounded-2xl border border-forest-900/10 bg-white p-6 shadow-card transition-colors duration-200 ${className}`}
   >
     {children}
   </div>
@@ -72,20 +72,44 @@ export const StatCard: React.FC<{
   label: string;
   value: string;
   hint?: string;
+  trend?: string;
+  iconTone?: 'gold' | 'red' | 'neutral';
   icon?: React.ReactNode;
-}> = ({ label, value, hint, icon }) => (
-  <Card className="p-5">
-    <div className="flex items-start justify-between gap-3">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
-        <p className="mt-2 font-display text-2xl font-bold text-forest-950">{value}</p>
-        {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
-      </div>
-      {icon && (
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-forest-50 text-forest-900">
-          {icon}
+}> = ({ label, value, hint, trend, iconTone = 'gold', icon }) => {
+  const iconColors =
+    iconTone === 'red'
+      ? 'bg-rose-50 text-[#E63946] border border-[#E63946]/20'
+      : iconTone === 'neutral'
+        ? 'bg-slate-100 text-slate-700 border border-white/10'
+        : 'bg-solar-100 text-[#FFC857] border border-[#FFC857]/25';
+
+  return (
+    <Card className="group p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FFC857]/35">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            {label}
+          </p>
+          <p className="mt-2 font-display text-2xl font-bold tracking-tight text-forest-950">
+            {value}
+          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            {trend && (
+              <span className="rounded-md bg-[#FFC857]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#FFC857]">
+                {trend}
+              </span>
+            )}
+            {hint && <p className="truncate text-xs text-slate-500">{hint}</p>}
+          </div>
         </div>
-      )}
-    </div>
-  </Card>
-);
+        {icon && (
+          <div
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 ${iconColors}`}
+          >
+            {icon}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+};

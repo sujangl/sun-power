@@ -84,6 +84,11 @@ describe('Multi-Dashboard Architecture & RBAC Navigation', () => {
     );
 
     expect((await screen.findAllByText(/3.24 kW/i)).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Total Solar Generated/i)).toBeInTheDocument();
+    expect(screen.getByText(/Energy Analytics/i)).toBeInTheDocument();
+    expect(screen.getByText(/Solar-to-EV Energy Flow Ecosystem/i)).toBeInTheDocument();
+    expect(screen.getByText(/Rooftop Solar Assessment/i)).toBeInTheDocument();
+    expect(screen.getByText(/Savings & Sustainability Impact/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Add Property/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Open 3D Studio/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Switch active workspace role/i)).toBeInTheDocument();

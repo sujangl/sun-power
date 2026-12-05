@@ -26,15 +26,15 @@ export const PublicNavbar: React.FC = () => {
     <header className="glass-surface sticky top-0 z-40 border-b border-forest-900/10">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
         <Link to="/" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest-900 text-solar-400 shadow-sm">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFC857] text-[#090B0F] shadow-sm">
             <SunMedium className="h-5 w-5" />
           </div>
           <div>
             <span className="font-display text-lg font-extrabold tracking-tight text-forest-950">
-              SolarConnect
+              Solar Sathi AI
             </span>
-            <span className="hidden text-[11px] font-semibold uppercase tracking-wider text-forest-700 sm:block">
-              Clean Energy &amp; EV Grid
+            <span className="hidden text-[11px] font-semibold uppercase tracking-wider text-[#FFC857] sm:block">
+              Renewable Energy &amp; EV Grid
             </span>
           </div>
         </Link>
