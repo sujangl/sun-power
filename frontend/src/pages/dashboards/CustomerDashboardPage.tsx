@@ -38,7 +38,7 @@ import { dashboardApi } from '../../services/dashboardApi';
 import { ecosystemApi, type VendorProfile } from '../../services/ecosystemApi';
 import { rooftopApi } from '../../services/rooftopApi';
 import type { HomeownerDashboardData } from '../../types/dashboard';
-import { Badge, Button, Card, StatCard } from '../../components/ui/Primitives';
+import { Badge, Button, Card, Input, StatCard } from '../../components/ui/Primitives';
 import {
   DashboardEmptyState,
   DashboardErrorState,
@@ -139,39 +139,37 @@ export const CustomerDashboardPage: React.FC = () => {
             <Card className="lg:col-span-5">
               <h2 className="font-display text-lg font-bold text-forest-950">Add Rooftop Property</h2>
               <form onSubmit={handleAddProperty} className="mt-4 space-y-3 text-xs">
-                <input
+                <Input
                   type="text"
                   required
                   value={propName}
                   onChange={(e) => setPropName(e.target.value)}
                   placeholder="Property name (e.g., Indiranagar Residence)"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
-                <input
+                <Input
                   type="text"
                   required
                   value={propAddress}
                   onChange={(e) => setPropAddress(e.target.value)}
                   placeholder="Street address"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="font-semibold text-slate-700">Length (m)</label>
-                    <input
+                    <Input
                       type="number"
                       value={propLength}
                       onChange={(e) => setPropLength(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      className="mt-1 font-mono tabular-metric"
                     />
                   </div>
                   <div>
                     <label className="font-semibold text-slate-700">Width (m)</label>
-                    <input
+                    <Input
                       type="number"
                       value={propWidth}
                       onChange={(e) => setPropWidth(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      className="mt-1 font-mono tabular-metric"
                     />
                   </div>
                 </div>
@@ -457,13 +455,13 @@ export const CustomerDashboardPage: React.FC = () => {
               Ask questions tailored to your {s.solar_capacity_kw} kW system and Bengaluru solar irradiation profile.
             </p>
             <form onSubmit={handleAdviserAsk} className="mt-4 flex flex-wrap gap-2">
-              <input
+              <Input
                 type="text"
                 required
                 value={adviserPrompt}
                 onChange={(e) => setAdviserPrompt(e.target.value)}
                 placeholder="Ask about battery sizing, net-metering, or panel cleaning..."
-                className="min-w-[240px] flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                className="min-w-[240px] flex-1"
               />
               <Button type="submit">Ask Adviser</Button>
             </form>

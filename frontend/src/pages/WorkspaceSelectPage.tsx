@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, SunMedium } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import { ROLE_WORKSPACE_CONFIGS } from '../config/dashboardNav';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
@@ -43,33 +44,41 @@ export const WorkspaceSelectPage: React.FC = () => {
         </div>
 
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {user.roles.map((r) => {
+          {user.roles.map((r, idx) => {
             const cfg = ROLE_WORKSPACE_CONFIGS[r];
             if (!cfg) return null;
             return (
-              <Card key={r} className="flex flex-col justify-between p-6 transition hover:border-forest-700/40">
-                <div>
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest-900 text-solar-300">
-                    <DashboardIcon name={cfg.navItems[0]?.iconKey || 'LayoutDashboard'} className="h-5 w-5" />
+              <motion.div
+                key={r}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25, delay: Math.min(idx * 0.05, 0.25) }}
+              >
+                <Card className="flex h-full flex-col justify-between p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-forest-700/40 hover:shadow-md">
+                  <div>
+                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest-900 text-solar-300">
+                      <DashboardIcon name={cfg.navItems[0]?.iconKey || 'LayoutDashboard'} className="h-5 w-5" />
+                    </div>
+                    <h2 className="mt-4 font-display text-xl font-bold text-forest-950">
+                      {cfg.title}
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-600">{cfg.description}</p>
+                    <p className="mt-3 text-[11px] font-semibold text-forest-800">
+                      <span className="font-mono tabular-metric">{cfg.navItems.length}</span>{' '}
+                      workspace tools &amp; modules
+                    </p>
                   </div>
-                  <h2 className="mt-4 font-display text-xl font-bold text-forest-950">
-                    {cfg.title}
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-600">{cfg.description}</p>
-                  <p className="mt-3 text-[11px] font-semibold text-forest-800">
-                    {cfg.navItems.length} workspace tools &amp; modules
-                  </p>
-                </div>
-                <Button
-                  className="mt-5 w-full"
-                  onClick={() => {
-                    localStorage.setItem(`solarconnect_last_role_${user.id}`, r);
-                    navigate(cfg.basePath);
-                  }}
-                >
-                  Open {cfg.shortTitle} <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Card>
+                  <Button
+                    className="mt-5 w-full"
+                    onClick={() => {
+                      localStorage.setItem(`solarconnect_last_role_${user.id}`, r);
+                      navigate(cfg.basePath);
+                    }}
+                  >
+                    Open {cfg.shortTitle} <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Card>
+              </motion.div>
             );
           })}
         </div>

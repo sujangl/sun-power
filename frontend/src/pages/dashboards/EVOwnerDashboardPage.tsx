@@ -31,7 +31,7 @@ import { ROLE_WORKSPACE_CONFIGS } from '../../config/dashboardNav';
 import { dashboardApi } from '../../services/dashboardApi';
 import { evApi } from '../../services/evApi';
 import type { EVOwnerDashboardData } from '../../types/dashboard';
-import { Badge, Button, Card, StatCard } from '../../components/ui/Primitives';
+import { Badge, Button, Card, Input, Select, StatCard } from '../../components/ui/Primitives';
 import {
   DashboardEmptyState,
   DashboardErrorState,
@@ -158,16 +158,16 @@ export const EVOwnerDashboardPage: React.FC = () => {
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-bold text-forest-950">{currentNav.label}</h2>
-              <select
+              <Select
                 value={connectorFilter}
                 onChange={(e) => setConnectorFilter(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+                className="w-44 py-1.5 text-xs"
               >
                 <option value="">All Connectors</option>
                 <option value="Type 2">Type 2</option>
                 <option value="CCS2">CCS2</option>
                 <option value="Bharat AC-001">Bharat AC-001</option>
-              </select>
+              </Select>
             </div>
             {list.length === 0 ? (
               <div className="mt-4">
@@ -261,13 +261,13 @@ export const EVOwnerDashboardPage: React.FC = () => {
               <code>SC-EV-IND001</code>).
             </p>
             <form onSubmit={handleQrLookup} className="mt-4 flex flex-wrap gap-2">
-              <input
+              <Input
                 type="text"
                 required
                 value={qrInput}
                 onChange={(e) => setQrInput(e.target.value)}
                 placeholder="Enter QR token..."
-                className="w-64 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                className="w-64 font-mono"
               />
               <Button type="submit">Verify Charger QR</Button>
             </form>
@@ -361,46 +361,43 @@ export const EVOwnerDashboardPage: React.FC = () => {
             <Card className="lg:col-span-5">
               <h2 className="font-display text-lg font-bold text-forest-950">Add Electric Vehicle</h2>
               <form onSubmit={handleAddVehicle} className="mt-4 space-y-3 text-xs">
-                <input
+                <Input
                   type="text"
                   required
                   value={make}
                   onChange={(e) => setMake(e.target.value)}
                   placeholder="Make (e.g., Tata, Ather, MG)"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
-                <input
+                <Input
                   type="text"
                   required
                   value={model}
                   onChange={(e) => setModel(e.target.value)}
                   placeholder="Model (e.g., Nexon EV Max)"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
                 <div className="grid grid-cols-2 gap-3">
-                  <select
+                  <Select
                     value={evConnector}
                     onChange={(e) => setEvConnector(e.target.value)}
-                    className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   >
                     <option value="CCS2">CCS2</option>
                     <option value="Type 2">Type 2</option>
                     <option value="Bharat AC-001">Bharat AC-001</option>
-                  </select>
-                  <input
+                  </Select>
+                  <Input
                     type="number"
                     step="0.5"
                     value={batteryKwh}
                     onChange={(e) => setBatteryKwh(Number(e.target.value))}
-                    className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    className="font-mono tabular-metric"
                   />
                 </div>
-                <input
+                <Input
                   type="text"
                   value={regNo}
                   onChange={(e) => setRegNo(e.target.value)}
                   placeholder="Registration No (optional)"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  className="font-mono"
                 />
                 <Button type="submit">Save EV Profile</Button>
               </form>

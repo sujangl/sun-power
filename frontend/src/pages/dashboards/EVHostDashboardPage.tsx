@@ -29,7 +29,7 @@ import { dashboardApi } from '../../services/dashboardApi';
 import { evApi } from '../../services/evApi';
 import type { ChargerBooking, ConnectorType, EVCharger, HostEarnings } from '../../types/ev';
 import type { ChargerHostDashboardData } from '../../types/dashboard';
-import { Badge, Button, Card, StatCard } from '../../components/ui/Primitives';
+import { Badge, Button, Card, Input, Select, StatCard } from '../../components/ui/Primitives';
 import {
   DashboardEmptyState,
   DashboardErrorState,
@@ -178,54 +178,50 @@ export const EVHostDashboardPage: React.FC = () => {
         return (
           <Card>
             <h2 className="font-display text-lg font-bold text-forest-950">Register New EV Charger</h2>
-            <form onSubmit={handleAddCharger} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
-              <input
+            <form onSubmit={handleAddCharger} className="mt-4 grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+              <Input
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Charger Title (e.g., HSR Solar Porch)"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
               />
-              <select
+              <Select
                 value={connector}
                 onChange={(e) => setConnector(e.target.value as ConnectorType)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
               >
                 {['Type 2', 'CCS2', 'CHAdeMO', 'Bharat AC-001'].map((c) => (
                   <option key={c}>{c}</option>
                 ))}
-              </select>
-              <input
+              </Select>
+              <Input
                 type="number"
                 step="0.1"
                 value={powerKw}
                 onChange={(e) => setPowerKw(Number(e.target.value))}
                 placeholder="Power kW"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                className="font-mono tabular-metric"
               />
-              <input
+              <Input
                 type="number"
                 value={priceKwh}
                 onChange={(e) => setPriceKwh(Number(e.target.value))}
                 placeholder="₹/kWh"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                className="font-mono tabular-metric"
               />
-              <input
+              <Input
                 type="text"
                 required
                 value={locality}
                 onChange={(e) => setLocality(e.target.value)}
                 placeholder="Locality"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
               />
-              <input
+              <Input
                 type="text"
                 required
                 value={fullAddress}
                 onChange={(e) => setFullAddress(e.target.value)}
                 placeholder="Exact Street Address (masked until booking confirm)"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
               />
               <Button type="submit" size="sm">
                 Submit Charger for Verification
@@ -357,14 +353,14 @@ export const EVHostDashboardPage: React.FC = () => {
                       )}
                       {bk.status === 'active' && (
                         <>
-                          <input
+                          <Input
                             type="number"
                             placeholder="kWh"
                             value={kwhDrafts[bk.id] || ''}
                             onChange={(e) =>
                               setKwhDrafts((prev) => ({ ...prev, [bk.id]: e.target.value }))
                             }
-                            className="w-20 rounded-lg border border-slate-200 px-2 py-1"
+                            className="h-8 w-20 px-2 py-1 font-mono text-xs tabular-metric"
                           />
                           <Button
                             size="sm"
@@ -408,23 +404,25 @@ export const EVHostDashboardPage: React.FC = () => {
             <Card className="lg:col-span-5">
               <h2 className="font-display text-lg font-bold text-forest-950">Request Payout</h2>
               <p className="mt-1 text-xs text-slate-600">
-                Available: ₹{(earnings?.available_balance_inr ?? s.available_balance_inr).toLocaleString('en-IN')}
+                Available:{' '}
+                <span className="font-mono font-semibold tabular-metric">
+                  ₹{(earnings?.available_balance_inr ?? s.available_balance_inr).toLocaleString('en-IN')}
+                </span>
               </p>
               <form onSubmit={handleRequestPayout} className="mt-4 space-y-3 text-xs">
-                <input
+                <Input
                   type="number"
                   min={10}
                   value={payoutAmount}
                   onChange={(e) => setPayoutAmount(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  className="font-mono tabular-metric"
                 />
-                <input
+                <Input
                   type="text"
                   required
                   value={payoutAccount}
                   onChange={(e) => setPayoutAccount(e.target.value)}
                   placeholder="UPI ID or Bank"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
                 <Button type="submit" size="sm">
                   Submit Payout Request

@@ -28,7 +28,7 @@ import { dashboardApi } from '../../services/dashboardApi';
 import { ecosystemApi } from '../../services/ecosystemApi';
 import { rescueApi } from '../../services/rescueApi';
 import type { AdminDashboardData } from '../../types/dashboard';
-import { Badge, Button, Card, StatCard } from '../../components/ui/Primitives';
+import { Badge, Button, Card, Input, StatCard } from '../../components/ui/Primitives';
 import { DashboardErrorState } from '../../components/ui/DashboardStates';
 
 export const AdminDashboardPage: React.FC = () => {
@@ -589,13 +589,13 @@ export const AdminDashboardPage: React.FC = () => {
                   Configure Rescue Category Commission (Battery Assistance)
                 </h3>
                 <div className="mt-3 flex items-center gap-3">
-                  <input
+                  <Input
                     type="number"
                     min={1}
                     max={40}
                     value={commissionPct}
                     onChange={(e) => setCommissionPct(Number(e.target.value))}
-                    className="w-28 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    className="w-28 font-mono tabular-metric"
                   />
                   <span className="text-xs text-slate-600">% Platform Commission</span>
                   <Button

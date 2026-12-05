@@ -155,7 +155,9 @@ export const HomePage: React.FC = () => {
                 <div>
                   <div className="flex justify-between text-xs font-semibold text-slate-700">
                     <label htmlFor="preview-bill">Monthly Electricity Bill</label>
-                    <span className="text-forest-900">₹{monthlyBill.toLocaleString('en-IN')}</span>
+                    <span className="font-mono tabular-metric text-forest-900">
+                      ₹{monthlyBill.toLocaleString('en-IN')}
+                    </span>
                   </div>
                   <input
                     id="preview-bill"
@@ -172,7 +174,9 @@ export const HomePage: React.FC = () => {
                 <div>
                   <div className="flex justify-between text-xs font-semibold text-slate-700">
                     <label htmlFor="preview-area">Available Terrace Area</label>
-                    <span className="text-forest-900">{roofAreaSqFt} sq.ft</span>
+                    <span className="font-mono tabular-metric text-forest-900">
+                      {roofAreaSqFt} sq.ft
+                    </span>
                   </div>
                   <input
                     id="preview-area"
@@ -187,22 +191,22 @@ export const HomePage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-5 grid grid-cols-3 gap-3 rounded-2xl bg-[#1B2028] p-4 text-white border border-white/10">
+              <div className="mt-5 grid grid-cols-3 gap-3 rounded-2xl border border-white/10 bg-[#1B2028] p-4 text-white">
                 <div>
                   <p className="text-[11px] text-[#9299A5]">System Size</p>
-                  <p className="mt-1 font-display text-lg font-bold text-[#FFC857]">
+                  <p className="mt-1 font-mono text-lg font-bold tabular-metric text-[#FFC857]">
                     {recommendedKw} kW
                   </p>
                 </div>
                 <div>
                   <p className="text-[11px] text-[#9299A5]">Annual Savings</p>
-                  <p className="mt-1 font-display text-lg font-bold text-[#F5F5F5]">
+                  <p className="mt-1 font-mono text-lg font-bold tabular-metric text-[#F5F5F5]">
                     ₹{(estAnnualSavings / 1000).toFixed(1)}k
                   </p>
                 </div>
                 <div>
                   <p className="text-[11px] text-[#9299A5]">Est. Subsidy</p>
-                  <p className="mt-1 font-display text-lg font-bold text-[#FFC857]">
+                  <p className="mt-1 font-mono text-lg font-bold tabular-metric text-[#FFC857]">
                     ₹{(estSubsidy / 1000).toFixed(0)}k
                   </p>
                 </div>
@@ -236,31 +240,35 @@ export const HomePage: React.FC = () => {
         </div>
 
         <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {CORE_MODULES.map((mod) => (
-            <Card
+          {CORE_MODULES.map((mod, idx) => (
+            <motion.div
               key={mod.title}
-              className="flex flex-col justify-between transition-transform duration-150 hover:-translate-y-0.5"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, delay: Math.min(idx * 0.04, 0.24) }}
             >
-              <div>
-                <div className="flex items-center justify-between">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-forest-50 text-forest-900">
-                    {mod.icon}
+              <Card className="flex h-full flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:border-forest-900/25 hover:shadow-md">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-forest-50 text-forest-900">
+                      {mod.icon}
+                    </div>
+                    <Badge tone="slate">{mod.badge}</Badge>
                   </div>
-                  <Badge tone="slate">{mod.badge}</Badge>
+                  <h3 className="mt-4 font-display text-lg font-bold text-forest-950">
+                    {mod.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">{mod.desc}</p>
                 </div>
-                <h3 className="mt-4 font-display text-lg font-bold text-forest-950">
-                  {mod.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{mod.desc}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate(mod.to)}
-                className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-forest-900 hover:text-forest-700"
-              >
-                Open module <ArrowRight className="h-4 w-4" />
-              </button>
-            </Card>
+                <button
+                  type="button"
+                  onClick={() => navigate(mod.to)}
+                  className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-forest-900 transition hover:text-forest-700"
+                >
+                  Open module <ArrowRight className="h-4 w-4" />
+                </button>
+              </Card>
+            </motion.div>
           ))}
         </div>
       </section>
