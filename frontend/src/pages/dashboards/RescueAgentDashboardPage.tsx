@@ -1,7 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import {
   CheckCircle2,
   ClipboardList,
+  Clock,
   FileCheck2,
   IndianRupee,
   LocateFixed,
@@ -60,6 +63,9 @@ export const RescueAgentDashboardPage: React.FC = () => {
   const [messages, setMessages] = useState<
     Array<{ id: string; sender_role: string; message_text: string }>
   >([]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const activeMapContainerRef = useRef<HTMLDivElement | null>(null);
+  const activeMapRef = useRef<L.Map | null>(null);
 
   // Payouts
   const [payoutAmount, setPayoutAmount] = useState('200');
@@ -113,6 +119,51 @@ export const RescueAgentDashboardPage: React.FC = () => {
     if (!activeJob) return;
     rescueApi.listMessages(activeJob.id).then(setMessages).catch(() => {});
   }, [activeJob?.id]);
+
+  // 1-second tick for acceptance countdown timers
+  useEffect(() => {
+    const t = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  // Active job customer location Leaflet map
+  useEffect(() => {
+    if (tab !== 'active' || !activeJob || !activeMapContainerRef.current) return;
+    if (activeMapRef.current) {
+      try {
+        activeMapRef.current.remove();
+      } catch {}
+      activeMapRef.current = null;
+    }
+    try {
+      const map = L.map(activeMapContainerRef.current).setView(
+        [activeJob.latitude, activeJob.longitude],
+        14,
+      );
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+      }).addTo(map);
+      L.circleMarker([activeJob.latitude, activeJob.longitude], {
+        radius: 9,
+        color: '#0D3B2E',
+        fillColor: '#A3E635',
+        fillOpacity: 0.95,
+        weight: 3,
+      })
+        .bindPopup(`Customer: ${activeJob.address}`)
+        .addTo(map);
+      activeMapRef.current = map;
+    } catch {}
+
+    return () => {
+      if (activeMapRef.current) {
+        try {
+          activeMapRef.current.remove();
+        } catch {}
+        activeMapRef.current = null;
+      }
+    };
+  }, [tab, activeJob?.id]);
 
   // Share real device GPS while on an active job
   useEffect(() => {
@@ -405,7 +456,14 @@ export const RescueAgentDashboardPage: React.FC = () => {
               </p>
             </Card>
           ) : (
-            nearbyRequests.map((req) => (
+            nearbyRequests.map((req) => {
+              const remainingSec = Math.max(
+                0,
+                Math.floor((new Date(req.expires_at).getTime() - nowMs) / 1000),
+              );
+              const mins = Math.floor(remainingSec / 60);
+              const secs = String(remainingSec % 60).padStart(2, '0');
+              return (
               <Card key={req.id}>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
@@ -415,6 +473,9 @@ export const RescueAgentDashboardPage: React.FC = () => {
                       {req.offer_distance_km !== undefined && (
                         <Badge tone="slate">{req.offer_distance_km} km away</Badge>
                       )}
+                      <Badge tone="amber">
+                        <Clock className="h-3 w-3" /> {mins}:{secs}
+                      </Badge>
                     </div>
                     <h3 className="mt-2 font-display text-lg font-bold text-forest-950">
                       {req.vehicle_brand} {req.vehicle_model}
@@ -454,7 +515,8 @@ export const RescueAgentDashboardPage: React.FC = () => {
                   </div>
                 </div>
               </Card>
-            ))
+              );
+            })
           )}
         </div>
       )}
@@ -493,6 +555,11 @@ export const RescueAgentDashboardPage: React.FC = () => {
                       <Navigation className="h-3.5 w-3.5" /> Navigate
                     </a>
                   </div>
+
+                  <div
+                    ref={activeMapContainerRef}
+                    className="mt-4 h-48 w-full rounded-xl bg-forest-50"
+                  />
 
                   {/* Status Stepper */}
                   <div className="mt-5 border-t border-slate-100 pt-4">

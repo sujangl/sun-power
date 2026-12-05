@@ -390,6 +390,23 @@ export const rescueApi = {
       body: JSON.stringify(payload),
     }),
 
+  listAdminRequests: () =>
+    apiFetch<
+      Array<{
+        id: string;
+        customer_name: string;
+        category_slug: string;
+        vehicle_type: string;
+        vehicle_brand: string;
+        status: string;
+        estimated_fee_inr: number;
+        hazard_flagged: boolean;
+        latitude: number;
+        longitude: number;
+        created_at: string;
+      }>
+    >('/rescue/admin/requests'),
+
   listAdminDisputes: () =>
     apiFetch<
       Array<{

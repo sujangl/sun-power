@@ -55,6 +55,21 @@ export const AdminDashboardPage: React.FC = () => {
     Array<{ id: string; request_id: string; reason: string; status: string; refund_amount_inr: number }>
   >([]);
 
+  const [rescueRequests, setRescueRequests] = useState<
+    Array<{
+      id: string;
+      customer_name: string;
+      category_slug: string;
+      vehicle_type: string;
+      vehicle_brand: string;
+      status: string;
+      estimated_fee_inr: number;
+      hazard_flagged: boolean;
+      latitude: number;
+      longitude: number;
+    }>
+  >([]);
+
   const [commissionPct, setCommissionPct] = useState(15);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -62,6 +77,7 @@ export const AdminDashboardPage: React.FC = () => {
     ecosystemApi.getAdminOverview().then(setStats).catch(() => {});
     rescueApi.getAdminOverview().then(setRescueOverview).catch(() => {});
     rescueApi.listAdminAgents().then(setAgents).catch(() => {});
+    rescueApi.listAdminRequests().then(setRescueRequests).catch(() => {});
     rescueApi.listAdminDisputes().then(setDisputes).catch(() => {});
   };
 
@@ -207,6 +223,39 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           ))}
         </div>
+      </Card>
+
+      {/* Live EV Rescue Requests Monitor */}
+      <Card className="mt-6">
+        <h2 className="font-display text-lg font-bold text-forest-950">
+          EV Rescue Requests Monitor ({rescueRequests.length})
+        </h2>
+        {rescueRequests.length === 0 ? (
+          <p className="mt-2 text-xs text-slate-500">No EV Rescue requests recorded yet.</p>
+        ) : (
+          <div className="mt-3 space-y-2 text-xs">
+            {rescueRequests.slice(0, 10).map((r) => (
+              <div
+                key={r.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3"
+              >
+                <div>
+                  <span className="font-bold text-forest-950">
+                    {r.customer_name} • {r.vehicle_brand} ({r.vehicle_type})
+                  </span>
+                  <p className="text-slate-500">
+                    {r.category_slug} • ({r.latitude.toFixed(3)}, {r.longitude.toFixed(3)}) • Est. ₹
+                    {r.estimated_fee_inr}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {r.hazard_flagged && <Badge tone="rose">Hazard Flagged</Badge>}
+                  <Badge tone="forest">{r.status}</Badge>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       {/* Commission Config & Disputes */}
