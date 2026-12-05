@@ -1,4 +1,5 @@
 import React from 'react';
+import { AnimatedNumber } from '../dashboard/AnimatedNumber';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
@@ -13,7 +14,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...rest
 }) => {
   const base =
-    'inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-solar-400/40 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex items-center justify-center gap-2 rounded-xl font-semibold tracking-tight transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-solar-400/40 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50';
 
   const variants: Record<NonNullable<ButtonProps['variant']>, string> = {
     primary: 'bg-forest-900 text-white hover:bg-forest-800 shadow-sm',
@@ -24,9 +25,9 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   const sizes: Record<NonNullable<ButtonProps['size']>, string> = {
-    sm: 'px-3 py-1.5 text-xs',
-    md: 'px-4 py-2.5 text-sm',
-    lg: 'px-6 py-3 text-base',
+    sm: 'h-8 px-3 text-xs',
+    md: 'h-10 px-4 text-sm',
+    lg: 'h-11 px-6 text-sm sm:text-base',
   };
 
   return (
@@ -41,7 +42,7 @@ export const Card: React.FC<{ children: React.ReactNode; className?: string }> =
   className = '',
 }) => (
   <div
-    className={`rounded-2xl border border-forest-900/10 bg-white p-6 shadow-card transition-colors duration-200 ${className}`}
+    className={`rounded-2xl border border-forest-900/10 bg-white p-6 shadow-card transition-all duration-200 ${className}`}
   >
     {children}
   </div>
@@ -61,41 +62,88 @@ export const Badge: React.FC<{
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${tones[tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold leading-5 ${tones[tone]}`}
     >
       {children}
     </span>
   );
 };
 
+export const Input: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({
+  className = '',
+  ...rest
+}) => (
+  <input
+    className={`h-10 w-full rounded-xl border border-slate-200 px-3.5 text-sm transition focus:outline-none ${className}`}
+    {...rest}
+  />
+);
+
+export const Select: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({
+  className = '',
+  children,
+  ...rest
+}) => (
+  <select
+    className={`h-10 w-full rounded-xl border border-slate-200 px-3.5 text-sm transition focus:outline-none ${className}`}
+    {...rest}
+  >
+    {children}
+  </select>
+);
+
 export const StatCard: React.FC<{
   label: string;
   value: string;
+  numericValue?: number;
+  decimals?: number;
+  prefix?: string;
+  suffix?: string;
   hint?: string;
   trend?: string;
   iconTone?: 'gold' | 'red' | 'neutral';
   icon?: React.ReactNode;
-}> = ({ label, value, hint, trend, iconTone = 'gold', icon }) => {
+}> = ({
+  label,
+  value,
+  numericValue,
+  decimals = 0,
+  prefix = '',
+  suffix = '',
+  hint,
+  trend,
+  iconTone = 'gold',
+  icon,
+}) => {
   const iconColors =
     iconTone === 'red'
-      ? 'bg-rose-50 text-[#E63946] border border-[#E63946]/20'
+      ? 'bg-rose-50 text-[#E63946] border border-[#E63946]/25'
       : iconTone === 'neutral'
         ? 'bg-slate-100 text-slate-700 border border-white/10'
         : 'bg-solar-100 text-[#FFC857] border border-[#FFC857]/25';
 
   return (
-    <Card className="group p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FFC857]/35">
+    <Card className="group p-5 hover:-translate-y-0.5 hover:border-[#FFC857]/30">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             {label}
           </p>
-          <p className="mt-2 font-display text-2xl font-bold tracking-tight text-forest-950">
-            {value}
+          <p className="tabular-metric mt-2 font-display text-2xl font-bold tracking-tight text-forest-950">
+            {numericValue !== undefined ? (
+              <AnimatedNumber
+                value={numericValue}
+                decimals={decimals}
+                prefix={prefix}
+                suffix={suffix}
+              />
+            ) : (
+              value
+            )}
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             {trend && (
-              <span className="rounded-md bg-[#FFC857]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#FFC857]">
+              <span className="rounded-md bg-[#FFC857]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#FFC857]">
                 {trend}
               </span>
             )}

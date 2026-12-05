@@ -5,19 +5,22 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: '#090B0F',
+        canvas: '#0B0D11',
         obsidian: {
-          950: '#090B0F',
-          900: '#15191F',
-          850: '#1A1F27',
-          800: '#212731',
-          700: '#2D3442',
+          950: '#0B0D11',
+          900: '#11141A',
+          850: '#161A22',
+          800: '#1D222C',
+          700: '#262C38',
+          600: '#374051',
         },
         energy: {
           gold: '#FFC857',
           red: '#E63946',
-          white: '#F5F5F5',
+          white: '#F4F5F7',
+          secondary: '#D1D5DB',
           muted: '#9299A5',
+          subtle: '#6B7280',
         },
         forest: {
           50: '#EEF7F2',
@@ -25,7 +28,7 @@ export default {
           200: '#AED9C4',
           500: '#1D6B53',
           700: '#145142',
-          800: '#0F4336',
+          800: '#104A3B',
           900: '#0D3B2E',
           950: '#07241C',
         },
@@ -40,9 +43,11 @@ export default {
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
         display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       boxShadow: {
-        card: '0 8px 28px -12px rgba(0, 0, 0, 0.45)',
+        card: '0 6px 24px -10px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.04)',
+        elevated: '0 18px 44px -16px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06)',
         glow: '0 8px 24px -8px rgba(255, 200, 87, 0.28)',
       },
     },
