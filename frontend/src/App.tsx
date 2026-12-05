@@ -6,6 +6,8 @@ import type { UserRole } from './types';
 import { HomePage } from './pages/HomePage';
 import { AuthPage } from './pages/AuthPage';
 import { SolarCalculatorPage } from './pages/SolarCalculatorPage';
+import { ThreeDSolarDesignPage } from './pages/ThreeDSolarDesignPage';
+import { RooftopAnalysisPage } from './pages/RooftopAnalysisPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 import { CustomerDashboardPage } from './pages/dashboards/CustomerDashboardPage';
 import { EVHostDashboardPage } from './pages/dashboards/EVHostDashboardPage';
@@ -48,26 +50,8 @@ export const AppRoutes: React.FC = () => (
 
     {/* Core Feature Modules (implemented step-by-step across milestones) */}
     <Route path="/calculator" element={<SolarCalculatorPage />} />
-    <Route
-      path="/3d-design"
-      element={
-        <ModulePlaceholderPage
-          title="Interactive 3D Rooftop Visualization & Panel Placement"
-          milestone="Upcoming — Milestone 3"
-          description="Custom 3D terrace modeling, click-to-place solar panels, shading simulation, and electrical installation view."
-        />
-      }
-    />
-    <Route
-      path="/rooftop-analysis"
-      element={
-        <ModulePlaceholderPage
-          title="Rooftop Profile & Suitability Analysis"
-          milestone="Upcoming — Milestone 3"
-          description="GPS rooftop pin selection, photo uploads, usable terrace sizing, and suitability scoring."
-        />
-      }
-    />
+    <Route path="/3d-design" element={<ThreeDSolarDesignPage />} />
+    <Route path="/rooftop-analysis" element={<RooftopAnalysisPage />} />
     <Route
       path="/experts"
       element={
