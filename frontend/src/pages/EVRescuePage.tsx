@@ -67,6 +67,155 @@ const SYMPTOM_CHIPS = [
 
 const HAZARD_WORDS = ['smoke', 'fire', 'spark', 'swelling', 'overheat', 'accident'];
 
+function buildFallbackNearbyAgents(
+  lat: number,
+  lng: number,
+  vehicleType: VehicleCategory,
+  categorySlug: string,
+): NearbyRescueAgent[] {
+  return [
+    {
+      id: 'demo-agent-1',
+      full_name: 'Karthik Gowda (Demo Unit)',
+      headline: 'Mobile EV Battery & HV Specialist',
+      experience_years: 6,
+      supported_vehicles: [vehicleType],
+      specializations: [categorySlug],
+      service_city: 'Nearby Zone',
+      distance_km: 0.6,
+      eta_minutes: 4,
+      rating_avg: 4.9,
+      review_count: 31,
+      verification_status: 'approved',
+      is_online: true,
+      approx_lat: Number((lat + 0.004).toFixed(5)),
+      approx_lng: Number((lng + 0.004).toFixed(5)),
+      contact_number: '+91-98450-11007',
+      demo_location_label: 'Demo dispatch point (0.6 km away)',
+      is_demo: true,
+    },
+    {
+      id: 'demo-agent-2',
+      full_name: 'Raghavendra EV Assist (Demo Unit)',
+      headline: '2W/4W Tyre, Brake & Controller Rescue',
+      experience_years: 5,
+      supported_vehicles: [vehicleType],
+      specializations: [categorySlug],
+      service_city: 'Nearby Zone',
+      distance_km: 0.9,
+      eta_minutes: 5,
+      rating_avg: 4.8,
+      review_count: 19,
+      verification_status: 'approved',
+      is_online: true,
+      approx_lat: Number((lat - 0.006).toFixed(5)),
+      approx_lng: Number((lng + 0.005).toFixed(5)),
+      contact_number: '+91-98450-22014',
+      demo_location_label: 'Demo dispatch point (0.9 km away)',
+      is_demo: true,
+    },
+    {
+      id: 'demo-agent-3',
+      full_name: 'Priya Mobile EV Van (Demo Unit)',
+      headline: 'Portable DC Fast Top-Up & Flatbed Triage',
+      experience_years: 7,
+      supported_vehicles: [vehicleType],
+      specializations: [categorySlug],
+      service_city: 'Nearby Zone',
+      distance_km: 1.2,
+      eta_minutes: 6,
+      rating_avg: 4.7,
+      review_count: 22,
+      verification_status: 'approved',
+      is_online: true,
+      approx_lat: Number((lat + 0.008).toFixed(5)),
+      approx_lng: Number((lng - 0.007).toFixed(5)),
+      contact_number: '+91-98450-33021',
+      demo_location_label: 'Demo dispatch point (1.2 km away)',
+      is_demo: true,
+    },
+    {
+      id: 'demo-agent-4',
+      full_name: 'Arjun Rapid EV Care (Demo Unit)',
+      headline: 'Scooter & Motorcycle On-Spot Diagnostics',
+      experience_years: 4,
+      supported_vehicles: [vehicleType],
+      specializations: [categorySlug],
+      service_city: 'Nearby Zone',
+      distance_km: 1.3,
+      eta_minutes: 7,
+      rating_avg: 4.8,
+      review_count: 27,
+      verification_status: 'approved',
+      is_online: true,
+      approx_lat: Number((lat - 0.01).toFixed(5)),
+      approx_lng: Number((lng - 0.006).toFixed(5)),
+      contact_number: '+91-98450-44038',
+      demo_location_label: 'Demo dispatch point (1.3 km away)',
+      is_demo: true,
+    },
+    {
+      id: 'demo-agent-5',
+      full_name: 'Vikram Charge & Tyre Unit (Demo Unit)',
+      headline: 'Express Puncture, BMS Reset & 12V Jump',
+      experience_years: 5,
+      supported_vehicles: [vehicleType],
+      specializations: [categorySlug],
+      service_city: 'Nearby Zone',
+      distance_km: 1.6,
+      eta_minutes: 8,
+      rating_avg: 4.9,
+      review_count: 41,
+      verification_status: 'approved',
+      is_online: true,
+      approx_lat: Number((lat + 0.011).toFixed(5)),
+      approx_lng: Number((lng + 0.009).toFixed(5)),
+      contact_number: '+91-98450-55042',
+      demo_location_label: 'Demo dispatch point (1.6 km away)',
+      is_demo: true,
+    },
+  ];
+}
+
+const NearbyAgentCard: React.FC<{
+  agent: NearbyRescueAgent;
+  customerLat: number;
+  customerLng: number;
+}> = ({ agent, customerLat, customerLng }) => (
+  <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs">
+    <div className="flex flex-wrap items-center justify-between gap-1.5">
+      <span className="font-bold text-forest-950">{agent.full_name}</span>
+      <div className="flex items-center gap-1.5">
+        {agent.is_demo && <Badge tone="amber">Demo</Badge>}
+        <Badge tone="solar">
+          {agent.distance_km} km • ~{agent.eta_minutes}m
+        </Badge>
+      </div>
+    </div>
+    <p className="mt-1 text-slate-600">{agent.headline}</p>
+    <p className="mt-1 text-slate-500">
+      {agent.demo_location_label} ({agent.approx_lat}, {agent.approx_lng}) • Rating{' '}
+      {agent.rating_avg.toFixed(1)} ★
+    </p>
+    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+      <a
+        href={`tel:${agent.contact_number}`}
+        className="inline-flex items-center gap-1 rounded-lg border border-forest-900/20 bg-forest-50 px-2.5 py-1 font-semibold text-forest-900 hover:bg-forest-100"
+      >
+        <Phone className="h-3 w-3" /> {agent.contact_number}
+      </a>
+      <a
+        href={`https://www.google.com/maps/dir/?api=1&origin=${agent.approx_lat},${agent.approx_lng}&destination=${customerLat},${customerLng}&travelmode=driving`}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 rounded-lg bg-forest-900 px-2.5 py-1 font-semibold text-white hover:bg-forest-800"
+      >
+        <Navigation className="h-3 w-3" /> Navigate on Google Maps
+      </a>
+    </div>
+  </div>
+);
+
 export const EVRescuePage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -151,120 +300,25 @@ export const EVRescuePage: React.FC = () => {
       .catch(() => {});
   }, []);
 
-  const refreshNearbyAgents = async (lat = latitude, lng = longitude) => {
+  const refreshNearbyAgents = async (
+    lat = latitude,
+    lng = longitude,
+    radius = searchRadiusKm,
+  ) => {
     try {
       const list = await rescueApi.discoverNearbyAgents({
         lat,
         lng,
         vehicle_type: vehicleType,
         category_slug: categorySlug,
-        radius_km: searchRadiusKm,
+        radius_km: radius,
       });
-      setNearbyAgents(list);
-      return list;
+      const resolved =
+        list.length > 0 ? list : buildFallbackNearbyAgents(lat, lng, vehicleType, categorySlug);
+      setNearbyAgents(resolved);
+      return resolved;
     } catch {
-      const fallbackNearby: NearbyRescueAgent[] = [
-        {
-          id: 'demo-agent-1',
-          full_name: 'Karthik Gowda (Demo Unit)',
-          headline: 'Mobile EV Battery & HV Specialist',
-          experience_years: 6,
-          supported_vehicles: [vehicleType],
-          specializations: [categorySlug],
-          service_city: 'Nearby Zone',
-          distance_km: 0.6,
-          eta_minutes: 4,
-          rating_avg: 4.9,
-          review_count: 31,
-          verification_status: 'approved',
-          is_online: true,
-          approx_lat: Number((lat + 0.004).toFixed(5)),
-          approx_lng: Number((lng + 0.004).toFixed(5)),
-          contact_number: '+91-98450-11007',
-          demo_location_label: 'Demo dispatch point (0.6 km away)',
-          is_demo: true,
-        },
-        {
-          id: 'demo-agent-2',
-          full_name: 'Raghavendra EV Assist (Demo Unit)',
-          headline: '2W/4W Tyre, Brake & Controller Rescue',
-          experience_years: 5,
-          supported_vehicles: [vehicleType],
-          specializations: [categorySlug],
-          service_city: 'Nearby Zone',
-          distance_km: 0.9,
-          eta_minutes: 5,
-          rating_avg: 4.8,
-          review_count: 19,
-          verification_status: 'approved',
-          is_online: true,
-          approx_lat: Number((lat - 0.006).toFixed(5)),
-          approx_lng: Number((lng + 0.005).toFixed(5)),
-          contact_number: '+91-98450-22014',
-          demo_location_label: 'Demo dispatch point (0.9 km away)',
-          is_demo: true,
-        },
-        {
-          id: 'demo-agent-3',
-          full_name: 'Priya Mobile EV Van (Demo Unit)',
-          headline: 'Portable DC Fast Top-Up & Flatbed Triage',
-          experience_years: 7,
-          supported_vehicles: [vehicleType],
-          specializations: [categorySlug],
-          service_city: 'Nearby Zone',
-          distance_km: 1.2,
-          eta_minutes: 6,
-          rating_avg: 4.7,
-          review_count: 22,
-          verification_status: 'approved',
-          is_online: true,
-          approx_lat: Number((lat + 0.008).toFixed(5)),
-          approx_lng: Number((lng - 0.007).toFixed(5)),
-          contact_number: '+91-98450-33021',
-          demo_location_label: 'Demo dispatch point (1.2 km away)',
-          is_demo: true,
-        },
-        {
-          id: 'demo-agent-4',
-          full_name: 'Arjun Rapid EV Care (Demo Unit)',
-          headline: 'Scooter & Motorcycle On-Spot Diagnostics',
-          experience_years: 4,
-          supported_vehicles: [vehicleType],
-          specializations: [categorySlug],
-          service_city: 'Nearby Zone',
-          distance_km: 1.3,
-          eta_minutes: 7,
-          rating_avg: 4.8,
-          review_count: 27,
-          verification_status: 'approved',
-          is_online: true,
-          approx_lat: Number((lat - 0.01).toFixed(5)),
-          approx_lng: Number((lng - 0.006).toFixed(5)),
-          contact_number: '+91-98450-44038',
-          demo_location_label: 'Demo dispatch point (1.3 km away)',
-          is_demo: true,
-        },
-        {
-          id: 'demo-agent-5',
-          full_name: 'Vikram Charge & Tyre Unit (Demo Unit)',
-          headline: 'Express Puncture, BMS Reset & 12V Jump',
-          experience_years: 5,
-          supported_vehicles: [vehicleType],
-          specializations: [categorySlug],
-          service_city: 'Nearby Zone',
-          distance_km: 1.6,
-          eta_minutes: 8,
-          rating_avg: 4.9,
-          review_count: 41,
-          verification_status: 'approved',
-          is_online: true,
-          approx_lat: Number((lat + 0.011).toFixed(5)),
-          approx_lng: Number((lng + 0.009).toFixed(5)),
-          contact_number: '+91-98450-55042',
-          demo_location_label: 'Demo dispatch point (1.6 km away)',
-          is_demo: true,
-        },
-      ];
+      const fallbackNearby = buildFallbackNearbyAgents(lat, lng, vehicleType, categorySlug);
       setNearbyAgents(fallbackNearby);
       return fallbackNearby;
     }
@@ -318,7 +372,10 @@ export const EVRescuePage: React.FC = () => {
         );
         if (ongoing) {
           setActiveRequest(ongoing);
+          setLatitude(ongoing.latitude);
+          setLongitude(ongoing.longitude);
           setWizardStep(4);
+          void refreshNearbyAgents(ongoing.latitude, ongoing.longitude, ongoing.search_radius_km);
         }
       }
     } catch {}
@@ -532,6 +589,7 @@ export const EVRescuePage: React.FC = () => {
       setActiveRequest(created);
       setMyRequests((prev) => [created, ...prev]);
       setWizardStep(4);
+      void refreshNearbyAgents(created.latitude, created.longitude, created.search_radius_km);
       setFeedback(
         created.dispatched_agents_count
           ? `Dispatched SOS to ${created.dispatched_agents_count} verified nearby agent(s).`
@@ -1054,34 +1112,57 @@ export const EVRescuePage: React.FC = () => {
                         </div>
 
                         {activeRequest.status === 'searching' && (
-                          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
-                            <p className="font-bold">
-                              Searching verified online agents within {activeRequest.search_radius_km} km...
-                            </p>
-                            <div className="mt-3 flex flex-wrap gap-2">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="secondary"
-                                onClick={async () => {
-                                  const upd = await rescueApi.expandRadius(activeRequest.id, 40);
-                                  setActiveRequest(upd);
-                                }}
-                              >
-                                Expand Search to 40 km
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={async () => {
-                                  const upd = await rescueApi.cancelRequest(activeRequest.id);
-                                  setActiveRequest(upd);
-                                }}
-                              >
-                                Cancel Request
-                              </Button>
+                          <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="flex items-center gap-2 font-bold">
+                                <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-amber-600" />
+                                Searching verified online agents within {activeRequest.search_radius_km} km...
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={async () => {
+                                    const upd = await rescueApi.expandRadius(activeRequest.id, 40);
+                                    setActiveRequest(upd);
+                                    setSearchRadiusKm(40);
+                                    void refreshNearbyAgents(upd.latitude, upd.longitude, 40);
+                                  }}
+                                >
+                                  Expand Search to 40 km
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={async () => {
+                                    const upd = await rescueApi.cancelRequest(activeRequest.id);
+                                    setActiveRequest(upd);
+                                  }}
+                                >
+                                  Cancel Request
+                                </Button>
+                              </div>
                             </div>
+
+                            {nearbyAgents.length > 0 && (
+                              <div className="space-y-2 border-t border-amber-200/80 pt-3">
+                                <p className="font-semibold text-forest-950">
+                                  Nearby Service Agents Available Near Your Pin ({nearbyAgents.length})
+                                </p>
+                                <div className="space-y-2">
+                                  {nearbyAgents.map((ag) => (
+                                    <NearbyAgentCard
+                                      key={ag.id}
+                                      agent={ag}
+                                      customerLat={activeRequest.latitude}
+                                      customerLng={activeRequest.longitude}
+                                    />
+                                  ))}
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )}
 
@@ -1362,38 +1443,12 @@ export const EVRescuePage: React.FC = () => {
                 ) : (
                   <div className="mt-3 space-y-2.5">
                     {nearbyAgents.map((ag) => (
-                      <div key={ag.id} className="rounded-xl border border-slate-200 p-3 text-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <span className="font-bold text-forest-950">{ag.full_name}</span>
-                          <div className="flex items-center gap-1.5">
-                            {ag.is_demo && <Badge tone="amber">Demo</Badge>}
-                            <Badge tone="solar">
-                              {ag.distance_km} km • ~{ag.eta_minutes}m
-                            </Badge>
-                          </div>
-                        </div>
-                        <p className="mt-1 text-slate-600">{ag.headline}</p>
-                        <p className="mt-1 text-slate-500">
-                          {ag.demo_location_label} ({ag.approx_lat}, {ag.approx_lng}) • Rating{' '}
-                          {ag.rating_avg.toFixed(1)} ★
-                        </p>
-                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                          <a
-                            href={`tel:${ag.contact_number}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-forest-900/20 bg-forest-50 px-2.5 py-1 font-semibold text-forest-900 hover:bg-forest-100"
-                          >
-                            <Phone className="h-3 w-3" /> {ag.contact_number}
-                          </a>
-                          <a
-                            href={`https://www.google.com/maps/dir/?api=1&origin=${ag.approx_lat},${ag.approx_lng}&destination=${latitude},${longitude}&travelmode=driving`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg bg-forest-900 px-2.5 py-1 font-semibold text-white hover:bg-forest-800"
-                          >
-                            <Navigation className="h-3 w-3" /> Navigate on Google Maps
-                          </a>
-                        </div>
-                      </div>
+                      <NearbyAgentCard
+                        key={ag.id}
+                        agent={ag}
+                        customerLat={latitude}
+                        customerLng={longitude}
+                      />
                     ))}
                   </div>
                 )}
