@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { BarChart3 } from 'lucide-react';
 import {
   Area,
@@ -104,13 +105,20 @@ export const EnergyAnalyticsSection: React.FC<{
                 key={tab}
                 type="button"
                 onClick={() => setRange(tab)}
-                className={`rounded-lg px-3 py-1 font-semibold capitalize transition ${
+                className={`relative rounded-lg px-3 py-1 font-semibold capitalize transition ${
                   range === tab
-                    ? 'bg-[#FFC857] text-[#090B0F]'
+                    ? 'text-[#0B0D11]'
                     : 'text-slate-600 hover:text-forest-950'
                 }`}
               >
-                {tab}
+                {range === tab && (
+                  <motion.span
+                    layoutId="energy-range-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-lg bg-[#FFC857]"
+                  />
+                )}
+                <span className="relative z-10">{tab}</span>
               </button>
             ))}
           </div>

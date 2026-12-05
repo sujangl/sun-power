@@ -288,3 +288,26 @@ html.dark .recharts-default-tooltip {
   background-size: 200% 100%;
   animation: skeletonShimmer 1.6s infinite linear;
 }
+
+/* Native Dark Map Styling for Leaflet embeds */
+html.dark .leaflet-container {
+  background: #0D1015 !important;
+}
+
+html.dark .leaflet-tile-pane {
+  filter: brightness(0.84) contrast(1.08) invert(0.92) hue-rotate(185deg) saturate(0.8);
+}
+
+html.dark .leaflet-control-zoom a,
+html.dark .leaflet-control-attribution {
+  background-color: #161A22 !important;
+  color: #D1D5DB !important;
+  border-color: rgba(244, 245, 247, 0.14) !important;
+}
+
+html.dark .leaflet-popup-content-wrapper,
+html.dark .leaflet-popup-tip {
+  background-color: #161A22 !important;
+  color: #F4F5F7 !important;
+  border: 1px solid rgba(255, 200, 87, 0.25);
+}

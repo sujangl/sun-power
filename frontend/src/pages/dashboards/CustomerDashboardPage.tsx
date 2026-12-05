@@ -526,6 +526,8 @@ export const CustomerDashboardPage: React.FC = () => {
               <StatCard
                 label="Total Solar Generated"
                 value={`${annualKwhEst.toLocaleString('en-IN')} kWh`}
+                numericValue={annualKwhEst}
+                suffix=" kWh"
                 trend="Annual Est."
                 hint="Cumulative annual yield estimate"
                 iconTone="gold"
@@ -534,6 +536,9 @@ export const CustomerDashboardPage: React.FC = () => {
               <StatCard
                 label="Current Production (Est.)"
                 value={`${currentEstKw} kW`}
+                numericValue={currentEstKw}
+                decimals={2}
+                suffix=" kW"
                 trend="Peak Demo"
                 hint="Simulated daylight output"
                 iconTone="gold"
@@ -542,6 +547,8 @@ export const CustomerDashboardPage: React.FC = () => {
               <StatCard
                 label="Estimated Monthly Savings"
                 value={`₹${s.estimated_monthly_savings_inr.toLocaleString('en-IN')}`}
+                numericValue={s.estimated_monthly_savings_inr}
+                prefix="₹"
                 trend={`Stage: ${s.installation_status}`}
                 hint={`${s.quotations_count} quotes • ${s.appointments_count} calls`}
                 iconTone="gold"
@@ -557,6 +564,8 @@ export const CustomerDashboardPage: React.FC = () => {
               <StatCard
                 label="Carbon Avoided"
                 value={`${annualCo2Kg.toLocaleString('en-IN')} kg`}
+                numericValue={annualCo2Kg}
+                suffix=" kg"
                 trend="CO₂ / yr"
                 hint={`Rooftop: ${s.rooftop_assessment_status}`}
                 iconTone="gold"
@@ -565,6 +574,8 @@ export const CustomerDashboardPage: React.FC = () => {
               <StatCard
                 label="EV Charging Energy"
                 value={`${evEnergyKwh} kWh`}
+                numericValue={evEnergyKwh}
+                suffix=" kWh"
                 hint={
                   s.ev_host_earnings_inr !== null
                     ? `Host net ₹${s.ev_host_earnings_inr.toLocaleString('en-IN')}`
@@ -576,6 +587,8 @@ export const CustomerDashboardPage: React.FC = () => {
               <StatCard
                 label="Solar Utilization"
                 value="84%"
+                numericValue={84}
+                suffix="%"
                 trend="Optimal"
                 hint="Self-consumption + EV split"
                 iconTone="gold"

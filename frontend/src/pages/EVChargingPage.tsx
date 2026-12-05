@@ -2,9 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   CheckCircle2,
   CreditCard,
+  Gauge,
+  IndianRupee,
   Lock,
   MapPin,
   PlugZap,
@@ -17,7 +20,7 @@ import {
 } from 'lucide-react';
 import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Footer } from '../components/layout/Footer';
-import { Badge, Button, Card } from '../components/ui/Primitives';
+import { Badge, Button, Card, Input, Select, StatCard } from '../components/ui/Primitives';
 import { useAuth } from '../contexts/AuthContext';
 import { evApi, FALLBACK_CHARGERS } from '../services/evApi';
 import type { ChargerBooking, ConnectorType, EVCharger } from '../types/ev';
@@ -55,6 +58,7 @@ export const EVChargingPage: React.FC = () => {
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [focusedChargerId, setFocusedChargerId] = useState<string | null>(null);
 
   useEffect(() => {
     evApi
@@ -233,25 +237,41 @@ export const EVChargingPage: React.FC = () => {
     }
   };
 
+  const availableCount = useMemo(
+    () => chargers.filter((c) => c.is_available).length,
+    [chargers],
+  );
+  const minTariff = useMemo(
+    () =>
+      chargers.length > 0
+        ? Math.min(...chargers.map((c) => c.price_per_kwh_inr))
+        : 11,
+    [chargers],
+  );
+  const maxPowerKw = useMemo(
+    () => (chargers.length > 0 ? Math.max(...chargers.map((c) => c.power_kw)) : 22),
+    [chargers],
+  );
+
   return (
     <div className="min-h-screen bg-canvas">
       <PublicNavbar />
 
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-forest-900/10 pb-6">
           <div>
             <Badge tone="solar">
               <Zap className="h-3.5 w-3.5" /> Peer-to-Peer EV Charging Network
             </Badge>
-            <h1 className="mt-3 font-display text-3xl font-extrabold text-forest-950 sm:text-4xl">
+            <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-forest-950 sm:text-4xl">
               EV Charging Marketplace
             </h1>
-            <p className="mt-2 max-w-2xl text-sm text-slate-600">
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
               Find verified private solar EV chargers near you, reserve a slot, scan QR check-in
               codes, and pay securely. Exact street addresses remain private until host acceptance.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             <Button variant="outline" onClick={() => navigate('/ev-rescue')}>
               Stranded? EV Rescue
             </Button>
@@ -264,39 +284,99 @@ export const EVChargingPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Filter Bar */}
+        {/* Network Telemetry Summary */}
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="Verified Stations"
+            value={`${chargers.length}`}
+            numericValue={chargers.length}
+            hint="Solar-ready residential & commercial"
+            iconTone="gold"
+            icon={<PlugZap className="h-5 w-5" />}
+          />
+          <StatCard
+            label="Available Right Now"
+            value={`${availableCount}`}
+            numericValue={availableCount}
+            trend="Live"
+            hint="Instant slot reservation"
+            iconTone="gold"
+            icon={<Zap className="h-5 w-5" />}
+          />
+          <StatCard
+            label="Starting Energy Tariff"
+            value={`₹${minTariff}/kWh`}
+            numericValue={minTariff}
+            prefix="₹"
+            suffix="/kWh"
+            hint="Transparent host pricing"
+            iconTone="neutral"
+            icon={<IndianRupee className="h-5 w-5" />}
+          />
+          <StatCard
+            label="Peak Fast DC Output"
+            value={`${maxPowerKw} kW`}
+            numericValue={maxPowerKw}
+            decimals={1}
+            suffix=" kW"
+            hint="CCS2 & Type 2 supported"
+            iconTone="neutral"
+            icon={<Gauge className="h-5 w-5" />}
+          />
+        </div>
+
+        {/* Filter Toolbar + Quick Connector Pills */}
         <Card className="mt-6 p-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="relative">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <input
+              <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+              <Input
                 type="text"
                 value={cityFilter}
                 onChange={(e) => setCityFilter(e.target.value)}
                 placeholder="Filter by city (e.g. Bengaluru)"
-                className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm"
+                className="pl-10"
               />
             </div>
-            <select
+            <Select
               value={connectorFilter}
               onChange={(e) => setConnectorFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
             >
               <option value="">All Connector Types</option>
               <option value="Type 2">Type 2</option>
               <option value="CCS2">CCS2 Fast DC</option>
               <option value="Bharat AC-001">Bharat AC-001</option>
               <option value="16A Socket">16A Socket</option>
-            </select>
-            <select
+            </Select>
+            <Select
               value={minKwFilter}
               onChange={(e) => setMinKwFilter(Number(e.target.value))}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
             >
               <option value={0}>Any Power Rating</option>
               <option value={7}>7+ kW AC Fast</option>
               <option value={20}>20+ kW High Power</option>
-            </select>
+            </Select>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {['', 'Type 2', 'CCS2', 'Bharat AC-001'].map((conn) => (
+                <button
+                  key={conn || 'all'}
+                  type="button"
+                  onClick={() => setConnectorFilter(conn)}
+                  className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                    connectorFilter === conn
+                      ? 'bg-[#FFC857] text-[#0B0D11]'
+                      : 'border border-slate-200 text-slate-600 hover:bg-forest-50'
+                  }`}
+                >
+                  {conn || 'All Plugs'}
+                </button>
+              ))}
+            </div>
+            <span className="font-mono text-[11px] text-slate-500">
+              Showing {filteredChargers.length} of {chargers.length} chargers
+            </span>
           </div>
         </Card>
 
@@ -314,58 +394,91 @@ export const EVChargingPage: React.FC = () => {
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
           {/* Chargers List */}
           <div className="space-y-4 lg:col-span-7">
-            {filteredChargers.map((ch) => (
-              <Card key={ch.id} className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-display text-lg font-bold text-forest-950">{ch.title}</h2>
-                    <Badge tone="solar">{ch.connector_type}</Badge>
-                    <Badge tone="forest">{ch.power_kw} kW</Badge>
+            {filteredChargers.map((ch, idx) => (
+              <motion.div
+                key={ch.id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.18, delay: Math.min(idx * 0.04, 0.2) }}
+                onClick={() => {
+                  setFocusedChargerId(ch.id);
+                  mapRef.current?.setView([ch.latitude, ch.longitude], 14, { animate: true });
+                }}
+              >
+                <Card
+                  className={`flex cursor-pointer flex-col justify-between gap-4 sm:flex-row sm:items-center ${
+                    focusedChargerId === ch.id
+                      ? 'border-[#FFC857]/50 ring-1 ring-[#FFC857]/25'
+                      : 'hover:-translate-y-0.5 hover:border-[#FFC857]/30'
+                  }`}
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          ch.is_available ? 'bg-[#FFC857]' : 'bg-[#E63946]'
+                        }`}
+                      />
+                      <h2 className="font-display text-lg font-bold text-forest-950">{ch.title}</h2>
+                      <Badge tone="solar">{ch.connector_type}</Badge>
+                      <Badge tone="forest">{ch.power_kw} kW</Badge>
+                    </div>
+                    <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-600">
+                      <MapPin className="h-3.5 w-3.5 text-forest-700" /> {ch.locality}, {ch.city} •
+                      Host: <span className="font-semibold text-forest-950">{ch.host_name}</span>
+                    </p>
+                    <p className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
+                      <Lock className="h-3 w-3" /> Address revealed after acceptance •{' '}
+                      <code className="font-mono text-[#FFC857]">{ch.qr_token}</code>
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {ch.amenities.map((a) => (
+                        <Badge key={a} tone="slate">
+                          {a}
+                        </Badge>
+                      ))}
+                    </div>
                   </div>
-                  <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-600">
-                    <MapPin className="h-3.5 w-3.5 text-forest-700" /> {ch.locality}, {ch.city} •
-                    Host: {ch.host_name}
-                  </p>
-                  <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
-                    <Lock className="h-3 w-3" /> Exact street address hidden until booking accepted •
-                    QR: {ch.qr_token}
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {ch.amenities.map((a) => (
-                      <Badge key={a} tone="slate">
-                        {a}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
 
-                <div className="shrink-0 text-left sm:text-right">
-                  <p className="font-display text-xl font-extrabold text-forest-950">
-                    ₹{ch.price_per_kwh_inr}/kWh
-                  </p>
-                  <p className="text-xs text-slate-500">+ ₹{ch.price_per_hour_inr}/hr</p>
-                  <Button
-                    className="mt-3 w-full sm:w-auto"
-                    disabled={!ch.is_available}
-                    onClick={() => setSelectedCharger(ch)}
-                  >
-                    {ch.is_available ? 'Book & Pay' : 'Unavailable'}
-                  </Button>
-                </div>
-              </Card>
+                  <div className="shrink-0 border-t border-slate-100 pt-3 text-left sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0 sm:text-right">
+                    <p className="tabular-metric font-mono text-xl font-bold text-forest-950">
+                      ₹{ch.price_per_kwh_inr}
+                      <span className="text-xs font-normal text-slate-500">/kWh</span>
+                    </p>
+                    <p className="tabular-metric font-mono text-[11px] text-slate-500">
+                      + ₹{ch.price_per_hour_inr}/hr parking
+                    </p>
+                    <Button
+                      className="mt-3 w-full sm:w-auto"
+                      disabled={!ch.is_available}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedCharger(ch);
+                      }}
+                    >
+                      {ch.is_available ? 'Book & Pay' : 'Unavailable'}
+                    </Button>
+                  </div>
+                </Card>
+              </motion.div>
             ))}
           </div>
 
           {/* Interactive Map */}
           <div className="lg:col-span-5">
-            <Card className="sticky top-20 p-4">
+            <Card className="sticky top-20 overflow-hidden p-4">
               <div className="mb-3 flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 font-semibold text-forest-950">
-                  <PlugZap className="h-4 w-4 text-forest-700" /> Nearby Chargers Map
+                  <PlugZap className="h-4 w-4 text-[#FFC857]" /> Nearby Chargers Map
                 </span>
-                <span className="text-slate-500">{filteredChargers.length} listed</span>
+                <span className="font-mono text-[11px] text-slate-500">
+                  {filteredChargers.length} listed • Click card to focus
+                </span>
               </div>
-              <div ref={mapContainerRef} className="h-96 w-full rounded-xl bg-forest-50" />
+              <div
+                ref={mapContainerRef}
+                className="h-[420px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
+              />
             </Card>
           </div>
         </div>
@@ -424,9 +537,21 @@ export const EVChargingPage: React.FC = () => {
       </div>
 
       {/* Booking Modal */}
+      <AnimatePresence>
       {selectedCharger && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-forest-950/50 p-4">
-          <Card className="w-full max-w-lg">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            className="w-full max-w-lg"
+          >
+          <Card className="w-full shadow-elevated">
             <div className="flex items-start justify-between">
               <div>
                 <Badge tone="solar">{selectedCharger.connector_type}</Badge>
@@ -522,13 +647,21 @@ export const EVChargingPage: React.FC = () => {
               </div>
             </form>
           </Card>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* QR Lookup Modal */}
+      <AnimatePresence>
       {qrModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-forest-950/50 p-4">
-          <Card className="w-full max-w-md">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+        >
+          <Card className="w-full max-w-md shadow-elevated">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-forest-950">Charger QR Check-In</h2>
               <button type="button" onClick={() => setQrModalOpen(false)}>
@@ -551,13 +684,20 @@ export const EVChargingPage: React.FC = () => {
               </Button>
             </form>
           </Card>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* List New Charger Modal */}
+      <AnimatePresence>
       {hostModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-forest-950/50 p-4">
-          <Card className="w-full max-w-lg">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+        >
+          <Card className="w-full max-w-lg shadow-elevated">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-forest-950">
                 List Your Private EV Charger
@@ -623,8 +763,9 @@ export const EVChargingPage: React.FC = () => {
               </Button>
             </form>
           </Card>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       <Footer />
     </div>
